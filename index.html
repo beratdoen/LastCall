@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="de">
+<html lang="de" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -10,8 +10,10 @@
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-<div class="ambient-spotlight" id="ambientSpotlight"></div>
-<div class="mac-noise-overlay"></div>
+
+  <!-- Apple Background Atmosphere -->
+  <div class="ambient-spotlight" id="ambientSpotlight"></div>
+  <div class="mac-noise-overlay"></div>
 
   <!-- Top-Hinweis bei Vorschau-Terminen -->
   <div id="showcaseBanner" class="top-banner hidden">
@@ -37,6 +39,8 @@
       </nav>
 
       <div class="nav-right">
+        <button type="button" class="theme-nav-btn" id="themeToggleBtn" title="Design wechseln" onclick="LC.toggleTheme()">☀</button>
+
         <button type="button" class="fav-nav-btn" id="onlyFavBtn" title="Merkliste anzeigen" onclick="LC.toggleFavoritesFilter()">
           <span>♥</span>
           <span id="favCountBadge" class="fav-count">0</span>
