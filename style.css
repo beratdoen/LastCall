@@ -2003,3 +2003,252 @@ textarea:focus {
     grid-template-columns: 1fr;
   }
 }
+/* ==========================================================================
+   14. APPLE MORPH EFFECTS (LIQUID ORBS, SLIDING PILLS, 3D GLASS & REVEAL)
+   ========================================================================== */
+
+/* 1. Liquid Morphing Background Orbs */
+@keyframes orbMorph1 {
+  0%, 100% {
+    border-radius: 42% 58% 70% 30% / 45% 45% 55% 55%;
+    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+  }
+  33% {
+    border-radius: 68% 32% 46% 54% / 58% 38% 62% 42%;
+    transform: translate3d(-45px, 35px, 0) scale(1.12) rotate(12deg);
+  }
+  66% {
+    border-radius: 35% 65% 52% 48% / 36% 64% 36% 64%;
+    transform: translate3d(30px, -25px, 0) scale(0.94) rotate(-8deg);
+  }
+}
+
+@keyframes orbMorph2 {
+  0%, 100% {
+    border-radius: 58% 42% 38% 62% / 52% 60% 40% 48%;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    border-radius: 36% 64% 66% 34% / 64% 35% 65% 36%;
+    transform: translate3d(55px, -40px, 0) scale(1.15);
+  }
+}
+
+.orb-1 {
+  animation: orbMorph1 14s ease-in-out infinite;
+  will-change: transform, border-radius;
+}
+
+.orb-2 {
+  animation: orbMorph2 17s ease-in-out infinite;
+  will-change: transform, border-radius;
+}
+
+.orb-3 {
+  animation: orbMorph1 20s ease-in-out infinite reverse;
+  will-change: transform, border-radius;
+}
+
+/* 2. Dynamic Glass Header Morph beim Scrollen */
+.site-header {
+  transition: background-color 0.35s var(--ease-apple),
+              box-shadow 0.35s var(--ease-apple),
+              border-color 0.35s var(--ease-apple);
+}
+
+.site-header.scrolled {
+  background: rgba(12, 12, 14, 0.86);
+  border-bottom-color: var(--glass-border);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+}
+
+[data-theme="light"] .site-header.scrolled {
+  background: rgba(255, 255, 255, 0.9);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+}
+
+/* 3. Sliding Morph-Pill für Filter-Bar & Studio-Tabs */
+.filter-bar.has-morph-pill,
+.studio-tabs.has-morph-pill {
+  position: relative;
+}
+
+.morph-pill-indicator {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  border-radius: var(--radius-pill);
+  background: var(--text-main);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+  pointer-events: none;
+  opacity: 0;
+  transition: transform 0.44s var(--ease-spring),
+              width 0.44s var(--ease-spring),
+              height 0.44s var(--ease-spring),
+              background 0.3s ease,
+              opacity 0.2s ease;
+  will-change: transform, width, height;
+}
+
+.morph-pill-indicator.ready {
+  opacity: 1;
+}
+
+.morph-pill-indicator.is-hot {
+  background: var(--accent-gradient);
+  box-shadow: 0 8px 24px rgba(255, 55, 95, 0.38);
+}
+
+.filter-bar.has-morph-pill .filter-pill,
+.studio-tabs.has-morph-pill .tab-btn {
+  position: relative;
+  z-index: 1;
+}
+
+.filter-bar.has-morph-pill .filter-pill.active,
+.studio-tabs.has-morph-pill .tab-btn.active {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+
+/* 4. 3D-Tilt & Liquid-Glass Lichtreflex auf Karten */
+.deal-card,
+.cat-card,
+.step-card,
+.kpi-card {
+  position: relative;
+  overflow: hidden;
+  transform-style: preserve-3d;
+  transition: transform 0.45s var(--ease-spring),
+              border-color 0.25s ease,
+              box-shadow 0.35s ease;
+}
+
+.deal-card.is-tilting,
+.cat-card.is-tilting,
+.step-card.is-tilting,
+.kpi-card.is-tilting {
+  transition: transform 0.08s ease-out, border-color 0.2s ease, box-shadow 0.25s ease;
+  border-color: rgba(255, 55, 95, 0.38) !important;
+}
+
+.deal-card::after,
+.cat-card::after,
+.step-card::after,
+.kpi-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(
+    260px circle at var(--mx, 50%) var(--my, 50%),
+    rgba(255, 255, 255, 0.14),
+    rgba(255, 55, 95, 0.06) 40%,
+    transparent 70%
+  );
+  transition: opacity 0.28s ease;
+  z-index: 3;
+}
+
+.deal-card.is-tilting::after,
+.cat-card.is-tilting::after,
+.step-card.is-tilting::after,
+.kpi-card.is-tilting::after {
+  opacity: 1;
+}
+
+/* 5. Karten-Morph beim Filtern & Neuladen */
+@keyframes cardMorphIn {
+  from {
+    opacity: 0;
+    filter: blur(10px);
+    transform: translateY(18px) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+    transform: translateY(0) scale(1);
+  }
+}
+
+.deals-grid .deal-card {
+  animation: cardMorphIn 0.55s var(--ease-apple) both;
+}
+
+.deals-grid .deal-card:nth-child(2) { animation-delay: 0.05s; }
+.deals-grid .deal-card:nth-child(3) { animation-delay: 0.10s; }
+.deals-grid .deal-card:nth-child(4) { animation-delay: 0.15s; }
+.deals-grid .deal-card:nth-child(5) { animation-delay: 0.20s; }
+.deals-grid .deal-card:nth-child(6) { animation-delay: 0.25s; }
+
+/* 6. Scroll-Reveal Blur / Scale / Up Morph (macOS Pro Edition) */
+.reveal-blur {
+  opacity: 0;
+  filter: blur(14px);
+  transform: translateY(22px);
+  transition: opacity 0.85s var(--ease-apple),
+              filter 0.85s var(--ease-apple),
+              transform 0.85s var(--ease-apple);
+  transition-delay: var(--delay, 0s);
+}
+
+.reveal-blur.visible {
+  opacity: 1;
+  filter: blur(0);
+  transform: translateY(0);
+}
+
+.reveal-scale {
+  opacity: 0;
+  filter: blur(8px);
+  transform: scale(0.95) translateY(28px);
+  transition: opacity 0.9s var(--ease-apple),
+              filter 0.9s var(--ease-apple),
+              transform 0.9s var(--ease-apple);
+  transition-delay: var(--delay, 0s);
+}
+
+.reveal-scale.visible {
+  opacity: 1;
+  filter: blur(0);
+  transform: scale(1) translateY(0);
+}
+
+.reveal-up {
+  opacity: 0;
+  transform: translateY(34px);
+  transition: opacity 0.75s var(--ease-apple),
+              transform 0.75s var(--ease-apple);
+  transition-delay: var(--delay, 0s);
+}
+
+.reveal-up.visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Modal Blur-Morph */
+.modal-card {
+  animation: modalMorphIn 0.36s var(--ease-spring) both;
+}
+
+@keyframes modalMorphIn {
+  from {
+    opacity: 0;
+    filter: blur(12px);
+    transform: scale(0.9) translateY(22px);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+    transform: scale(1) translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .orb-1, .orb-2, .orb-3, .deals-grid .deal-card { animation: none !important; }
+  .reveal-blur, .reveal-scale, .reveal-up { opacity: 1 !important; filter: none !important; transform: none !important; }
+}
