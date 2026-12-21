@@ -4,616 +4,454 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>LAST CALL – Beauty-Termine &amp; Last-Minute-Deals</title>
-  <style>
-    :root {
-      --bordeaux-dark: #4a0e24;
-      --bordeaux: #7b173c;
-      --bordeaux-light: #a82454;
-      --pink: #ff4f8b;
-      --coral: #ff7e5f;
-      --gold: #f6b93b;
-      --bg: #fff7fa;
-      --card: #ffffff;
-      --text: #2a1420;
-      --muted: #6e5260;
-      --radius: 18px;
-    }
-
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      line-height: 1.5;
-    }
-
-    /* Navigation */
-    header {
-      position: sticky;
-      top: 0;
-      z-index: 20;
-      background: rgba(255, 247, 250, 0.92);
-      backdrop-filter: blur(10px);
-      border-bottom: 1px solid #f2dce5;
-      padding: 14px 20px;
-    }
-
-    .nav {
-      max-width: 1100px;
-      margin: 0 auto;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-    }
-
-    .logo {
-      font-size: 1.45rem;
-      font-weight: 900;
-      letter-spacing: 1px;
-      color: var(--bordeaux);
-      text-decoration: none;
-    }
-
-    .logo span {
-      background: linear-gradient(90deg, var(--pink), var(--coral));
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-    }
-
-    .nav-actions { display: flex; gap: 10px; }
-
-    .btn {
-      border: none;
-      cursor: pointer;
-      font-weight: 700;
-      border-radius: 999px;
-      padding: 10px 18px;
-      font-size: 0.92rem;
-      transition: transform 0.15s ease, opacity 0.15s ease;
-      text-decoration: none;
-      display: inline-block;
-    }
-
-    .btn:hover { transform: translateY(-1px); opacity: 0.94; }
-
-    .btn-primary {
-      background: linear-gradient(135deg, var(--bordeaux), var(--pink));
-      color: #fff;
-      box-shadow: 0 6px 18px rgba(123, 23, 60, 0.25);
-    }
-
-    .btn-outline {
-      background: #fff;
-      color: var(--bordeaux);
-      border: 2px solid var(--bordeaux);
-    }
-
-    /* Hero */
-    .hero {
-      background: linear-gradient(135deg, var(--bordeaux-dark) 0%, var(--bordeaux) 55%, var(--bordeaux-light) 100%);
-      color: #fff;
-      padding: 64px 20px 72px;
-      text-align: center;
-      position: relative;
-      overflow: hidden;
-    }
-
-    .hero-badge {
-      display: inline-block;
-      background: rgba(255, 255, 255, 0.16);
-      border: 1px solid rgba(255, 255, 255, 0.3);
-      padding: 6px 14px;
-      border-radius: 999px;
-      font-size: 0.85rem;
-      font-weight: 600;
-      margin-bottom: 16px;
-    }
-
-    .hero h1 {
-      font-size: clamp(2rem, 5vw, 3.2rem);
-      font-weight: 900;
-      max-width: 760px;
-      margin: 0 auto 14px;
-      line-height: 1.15;
-    }
-
-    .hero p {
-      max-width: 600px;
-      margin: 0 auto 28px;
-      color: #ffe6ef;
-      font-size: 1.05rem;
-    }
-
-    .hero-buttons {
-      display: flex;
-      justify-content: center;
-      flex-wrap: wrap;
-      gap: 12px;
-    }
-
-    .btn-light {
-      background: #fff;
-      color: var(--bordeaux);
-    }
-
-    .btn-glass {
-      background: rgba(255, 255, 255, 0.15);
-      color: #fff;
-      border: 1px solid rgba(255, 255, 255, 0.4);
-    }
-
-    /* Main Content */
-    .container {
-      max-width: 1100px;
-      margin: 0 auto;
-      padding: 40px 20px;
-    }
-
-    .section-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-end;
-      flex-wrap: wrap;
-      gap: 16px;
-      margin-bottom: 24px;
-    }
-
-    .section-head h2 {
-      font-size: 1.8rem;
-      color: var(--bordeaux-dark);
-    }
-
-    .section-head p { color: var(--muted); font-size: 0.95rem; }
-
-    /* Filters */
-    .filters {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-      margin-bottom: 28px;
-    }
-
-    .filter-btn {
-      background: #fff;
-      border: 1.5px solid #edd2dd;
-      color: var(--bordeaux-dark);
-      padding: 9px 16px;
-      border-radius: 999px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: all 0.15s ease;
-    }
-
-    .filter-btn.active, .filter-btn:hover {
-      background: var(--bordeaux);
-      border-color: var(--bordeaux);
-      color: #fff;
-    }
-
-    /* Cards Grid */
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
-      gap: 20px;
-    }
-
-    .card {
-      background: var(--card);
-      border-radius: var(--radius);
-      padding: 20px;
-      border: 1px solid #f4dde6;
-      box-shadow: 0 8px 24px rgba(123, 23, 60, 0.06);
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      gap: 14px;
-    }
-
-    .card-top {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .cat-tag {
-      background: #fce6ef;
-      color: var(--bordeaux);
-      font-size: 0.78rem;
-      font-weight: 700;
-      padding: 4px 10px;
-      border-radius: 999px;
-    }
-
-    .deal-tag {
-      background: linear-gradient(135deg, var(--pink), var(--coral));
-      color: #fff;
-      font-size: 0.78rem;
-      font-weight: 800;
-      padding: 4px 10px;
-      border-radius: 999px;
-    }
-
-    .card h3 {
-      font-size: 1.18rem;
-      color: var(--bordeaux-dark);
-      margin-bottom: 4px;
-    }
-
-    .studio-info {
-      color: var(--muted);
-      font-size: 0.9rem;
-    }
-
-    .slot-time {
-      background: #fff3f7;
-      border-left: 4px solid var(--pink);
-      padding: 8px 12px;
-      border-radius: 8px;
-      font-weight: 700;
-      font-size: 0.92rem;
-      color: var(--bordeaux-dark);
-    }
-
-    .card-footer {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding-top: 8px;
-      border-top: 1px solid #f7e6ed;
-    }
-
-    .price-old {
-      text-decoration: line-through;
-      color: #9e828f;
-      font-size: 0.88rem;
-      margin-right: 6px;
-    }
-
-    .price-new {
-      font-size: 1.35rem;
-      font-weight: 900;
-      color: var(--bordeaux);
-    }
-
-    .booked-label {
-      color: #1f7a4c;
-      font-weight: 800;
-      font-size: 0.92rem;
-    }
-
-    /* Studio Box */
-    .studio-box {
-      margin-top: 56px;
-      background: linear-gradient(135deg, #fff 0%, #ffeef4 100%);
-      border: 2px solid #f2cad9;
-      border-radius: 24px;
-      padding: 32px 24px;
-    }
-
-    .studio-box h2 {
-      color: var(--bordeaux-dark);
-      margin-bottom: 6px;
-    }
-
-    .studio-box p {
-      color: var(--muted);
-      margin-bottom: 20px;
-    }
-
-    .form-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-      gap: 12px;
-      margin-bottom: 16px;
-    }
-
-    input, select {
-      width: 100%;
-      padding: 12px 14px;
-      border-radius: 12px;
-      border: 1.5px solid #e6c6d3;
-      font-size: 0.95rem;
-      background: #fff;
-      color: var(--text);
-    }
-
-    input:focus, select:focus {
-      outline: none;
-      border-color: var(--bordeaux);
-    }
-
-    /* Modal */
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(42, 20, 32, 0.6);
-      display: none;
-      align-items: center;
-      justify-content: center;
-      padding: 20px;
-      z-index: 50;
-    }
-
-    .modal-backdrop.open { display: flex; }
-
-    .modal {
-      background: #fff;
-      border-radius: 22px;
-      max-width: 440px;
-      width: 100%;
-      padding: 26px;
-      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
-    }
-
-    .modal h3 {
-      color: var(--bordeaux-dark);
-      margin-bottom: 8px;
-    }
-
-    .modal-summary {
-      background: #fff4f8;
-      padding: 12px;
-      border-radius: 12px;
-      font-size: 0.92rem;
-      margin-bottom: 16px;
-    }
-
-    .modal-form { display: flex; flex-direction: column; gap: 10px; }
-
-    .modal-note {
-      font-size: 0.82rem;
-      color: var(--muted);
-      margin: 4px 0 8px;
-    }
-
-    .modal-actions {
-      display: flex;
-      justify-content: flex-end;
-      gap: 10px;
-      margin-top: 8px;
-    }
-
-    /* Footer */
-    footer {
-      background: var(--bordeaux-dark);
-      color: #f7dbe5;
-      padding: 36px 20px;
-      margin-top: 64px;
-      text-align: center;
-      font-size: 0.9rem;
-    }
-
-    .footer-links {
-      display: flex;
-      justify-content: center;
-      flex-wrap: wrap;
-      gap: 18px;
-      margin-top: 12px;
-    }
-
-    .footer-links a {
-      color: #ffc2d9;
-      text-decoration: none;
-    }
-  </style>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800;900&family=Playfair+Display:ital,wght@0,700;1,700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
 </head>
 <body>
 
-  <header>
-    <div class="nav">
-      <a href="#" class="logo">LAST <span>CALL</span></a>
-      <div class="nav-actions">
-        <a href="#termine" class="btn btn-outline">Termine</a>
-        <a href="#studio-bereich" class="btn btn-primary">Für Studios</a>
+  <!-- Hinweisbanner falls Supabase noch nicht verbunden ist -->
+  <div id="setupBanner" class="setup-banner hidden">
+    <span><strong>Demo-Modus aktiv:</strong> Trage deine Supabase-URL und deinen API-Key oben in <code>app.js</code> ein, um echte Datenbank, Accounts &amp; E-Mail-Bestätigung freizuschalten.</span>
+    <button type="button" class="banner-close" onclick="LC.hideBanner()">×</button>
+  </div>
+
+  <!-- Navigation -->
+  <header class="site-header">
+    <div class="container nav-bar">
+      <a href="#top" class="brand">
+        <span class="brand-dot"></span>
+        <span class="brand-text">LAST <em>CALL</em></span>
+      </a>
+
+      <nav class="nav-links" id="navLinks">
+        <a href="#termine">Termine</a>
+        <a href="#so-gehts">So funktioniert's</a>
+        <a href="#kunden-bereich" id="navCustomerLink" class="hidden">Meine Buchungen</a>
+        <a href="#studio-bereich" id="navStudioLink" class="hidden">Studio-Portal</a>
+      </nav>
+
+      <div class="nav-actions" id="authNavArea">
+        <button type="button" class="btn btn-ghost" onclick="LC.openAuthModal('login')">Einloggen</button>
+        <button type="button" class="btn btn-primary" onclick="LC.openAuthModal('register')">Registrieren</button>
       </div>
+
+      <button type="button" class="menu-toggle" id="menuToggle" aria-label="Menü öffnen">
+        <span></span><span></span><span></span>
+      </button>
     </div>
   </header>
 
-  <section class="hero">
-    <div class="hero-badge">Beauty-Termine &amp; spontane Last-Minute-Deals</div>
-    <h1>Dein nächster Beauty-Termin – sofort buchbar.</h1>
-    <p>Entdecke freie und kurzfristig vergünstigte Termine für Nägel, Wimpern und Hautpflege in deiner Nähe. Einfach online reservieren und entspannt vor Ort im Studio bezahlen.</p>
-    <div class="hero-buttons">
-      <a href="#termine" class="btn btn-light">Freie Termine ansehen</a>
-      <a href="#studio-bereich" class="btn btn-glass">Studio-Termin einstellen</a>
+  <!-- Hero Section -->
+  <section class="hero" id="top">
+    <div class="hero-glow hero-glow-1"></div>
+    <div class="hero-glow hero-glow-2"></div>
+
+    <div class="container hero-inner">
+      <div class="hero-pill">✨ Beauty-Termine &amp; spontane Last-Minute-Deals</div>
+      <h1>Dein nächster Beauty-Termin – <span>sofort &amp; vergünstigt</span> buchbar.</h1>
+      <p class="hero-sub">
+        Nägel, Wimpern und Hautpflege auf einen Blick. Wenn jemand kurzfristig absagt, schnappst du dir den freien Slot direkt online – bezahlt wird entspannt vor Ort im Studio.
+      </p>
+
+      <div class="hero-search-card">
+        <div class="search-field">
+          <label for="searchInput">Behandlung, Studio oder Ort</label>
+          <input type="text" id="searchInput" placeholder="z. B. Gel-Nägel, Lash Lifting, Wien..." />
+        </div>
+        <div class="search-field">
+          <label for="sortSelect">Sortierung</label>
+          <select id="sortSelect">
+            <option value="soonest">Nächster Termin zuerst</option>
+            <option value="discount">Höchster Rabatt</option>
+            <option value="price-asc">Günstigster Preis</option>
+          </select>
+        </div>
+        <a href="#termine" class="btn btn-primary btn-lg">Termine finden</a>
+      </div>
+
+      <div class="hero-stats">
+        <div class="stat-item">
+          <strong id="statDealsCount">0</strong>
+          <span>Freie Termine live</span>
+        </div>
+        <div class="stat-item">
+          <strong id="statStudiosCount">0</strong>
+          <span>Partner-Studios</span>
+        </div>
+        <div class="stat-item">
+          <strong>0 €</strong>
+          <span>Buchungsgebühr für Kunden</span>
+        </div>
+      </div>
     </div>
   </section>
 
-  <main class="container" id="termine">
-    <div class="section-head">
-      <div>
-        <h2>Aktuelle Termine</h2>
-        <p>Bezahlung erfolgt bequem vor Ort im jeweiligen Studio.</p>
-      </div>
-    </div>
-
-    <div class="filters">
-      <button class="filter-btn active" onclick="filterDeals('Alle', this)">Alle</button>
-      <button class="filter-btn" onclick="filterDeals('Nägel', this)">Nägel</button>
-      <button class="filter-btn" onclick="filterDeals('Wimpern', this)">Wimpern</button>
-      <button class="filter-btn" onclick="filterDeals('Hautpflege', this)">Hautpflege</button>
-      <button class="filter-btn" onclick="filterDeals('Last-Minute', this)">Nur Last-Minute</button>
-    </div>
-
-    <div class="grid" id="dealsGrid"></div>
-
-    <!-- Vorschau für Studios -->
-    <section class="studio-box" id="studio-bereich">
-      <h2>Für Beauty-Studios: Freien Termin einstellen (Demo)</h2>
-      <p>Ein Kunde hat kurzfristig abgesagt? Stelle den freien Termin hier in Sekunden ein – im nächsten Ausbauschritt speichern wir ihn automatisch dauerhaft in deiner Supabase-Datenbank.</p>
-      <form id="studioForm">
-        <div class="form-grid">
-          <input type="text" id="stStudio" placeholder="Studio-Name &amp; Ort" required />
-          <select id="stCat">
-            <option value="Nägel">Nägel</option>
-            <option value="Wimpern">Wimpern</option>
-            <option value="Hautpflege">Hautpflege</option>
-          </select>
-          <input type="text" id="stTitle" placeholder="Behandlung (z. B. Gel-Refill)" required />
-          <input type="text" id="stTime" placeholder="Datum &amp; Uhrzeit (z. B. Heute, 16:30)" required />
-          <input type="number" id="stOld" placeholder="Normalpreis (€)" required />
-          <input type="number" id="stNew" placeholder="LAST CALL Preis (€)" required />
+  <!-- Termine-Übersicht -->
+  <main class="container main-content">
+    <section id="termine" class="section-block">
+      <div class="section-header">
+        <div>
+          <span class="eyebrow">Live aus der Datenbank</span>
+          <h2>Aktuelle Beauty-Termine</h2>
+          <p>Wähle deine Kategorie oder filtere nach kurzfristigen Last-Minute-Angeboten.</p>
         </div>
-        <button type="submit" class="btn btn-primary">Termin sofort veröffentlichen</button>
-      </form>
+        <button type="button" class="btn btn-outline btn-sm" onclick="LC.refreshAll()">↻ Aktualisieren</button>
+      </div>
+
+      <div class="filter-bar" id="filterBar">
+        <button type="button" class="filter-pill active" data-filter="Alle">Alle Termine</button>
+        <button type="button" class="filter-pill" data-filter="Last-Minute">🔥 Nur Last-Minute</button>
+        <button type="button" class="filter-pill" data-filter="Nägel">💅 Nägel</button>
+        <button type="button" class="filter-pill" data-filter="Wimpern">👁️ Wimpern</button>
+        <button type="button" class="filter-pill" data-filter="Hautpflege">✨ Hautpflege</button>
+        <button type="button" class="filter-pill" data-filter="Beauty">💄 Weitere Beauty</button>
+      </div>
+
+      <div id="dealsGrid" class="deals-grid"></div>
+      <div id="dealsEmpty" class="empty-state hidden">
+        <h3>Aktuell keine passenden freien Termine</h3>
+        <p>Ändere deine Filter oder schau später noch einmal vorbei – Studios stellen laufend neue Slots ein.</p>
+      </div>
+    </section>
+
+    <!-- So funktioniert's -->
+    <section id="so-gehts" class="section-block">
+      <div class="section-header center">
+        <div>
+          <span class="eyebrow">Einfach &amp; transparent</span>
+          <h2>So funktioniert LAST CALL</h2>
+        </div>
+      </div>
+
+      <div class="steps-grid">
+        <article class="step-card">
+          <div class="step-num">01</div>
+          <h3>Account erstellen &amp; bestätigen</h3>
+          <p>Registriere dich kostenlos als Kunde oder Beauty-Studio und bestätige deinen Account über den Link in deiner E-Mail.</p>
+        </article>
+        <article class="step-card">
+          <div class="step-num">02</div>
+          <h3>Termin in Sekunden reservieren</h3>
+          <p>Finde freie Slots oder kurzfristig vergünstigte Last-Minute-Termine und buche direkt mit wenigen Klicks.</p>
+        </article>
+        <article class="step-card">
+          <div class="step-num">03</div>
+          <h3>Vor Ort genießen &amp; bezahlen</h3>
+          <p>Dein Termin ist verbindlich für dich blockiert. Die Bezahlung erfolgt bequem direkt im jeweiligen Studio vor Ort.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- Kunden-Dashboard (nur für eingeloggte Nutzer sichtbar) -->
+    <section id="kunden-bereich" class="section-block dashboard-panel hidden">
+      <div class="panel-header">
+        <div>
+          <span class="eyebrow">Dein Kundenkonto</span>
+          <h2>Meine Buchungen</h2>
+          <p id="customerWelcome">Hier siehst du alle deine reservierten und abgeschlossenen Beauty-Termine.</p>
+        </div>
+      </div>
+
+      <div id="customerBookingsList" class="bookings-list"></div>
+    </section>
+
+    <!-- Studio-Portal (nur für eingeloggte Studio-Accounts sichtbar) -->
+    <section id="studio-bereich" class="section-block dashboard-panel studio-panel hidden">
+      <div class="panel-header">
+        <div>
+          <span class="eyebrow">Partner-Bereich</span>
+          <h2>Studio-Portal &amp; Terminverwaltung</h2>
+          <p>Verwalte dein Studio-Profil, stelle freie oder abgesagte Termine ein und behalte alle Buchungen im Blick.</p>
+        </div>
+        <div class="studio-tabs">
+          <button type="button" class="tab-btn active" data-studio-tab="deals">Termine &amp; Neuer Deal</button>
+          <button type="button" class="tab-btn" data-studio-tab="bookings">Eingehende Buchungen</button>
+          <button type="button" class="tab-btn" data-studio-tab="profile">Studio-Profil</button>
+        </div>
+      </div>
+
+      <!-- Studio-KPIs -->
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <span>Aktive freie Slots</span>
+          <strong id="kpiOpenDeals">0</strong>
+        </div>
+        <div class="kpi-card">
+          <span>Offene Buchungen</span>
+          <strong id="kpiActiveBookings">0</strong>
+        </div>
+        <div class="kpi-card">
+          <span>Abgeschlossener Umsatz</span>
+          <strong id="kpiRevenue">0 €</strong>
+        </div>
+        <div class="kpi-card highlight">
+          <span>LAST CALL Provision (erledigt)</span>
+          <strong id="kpiCommission">0 €</strong>
+        </div>
+      </div>
+
+      <!-- Tab 1: Neuen Termin anlegen & Liste -->
+      <div id="studioTabDeals" class="studio-tab-content">
+        <div id="studioMissingProfileAlert" class="alert-box hidden">
+          Bitte fülle zuerst unter <strong>„Studio-Profil“</strong> deinen Studio-Namen und deine Adresse aus, bevor du Termine veröffentlichst.
+        </div>
+
+        <form id="createDealForm" class="panel-form">
+          <h3>Neuen Termin oder Last-Minute-Deal veröffentlichen</h3>
+          <div class="form-grid">
+            <div class="field">
+              <label for="dealCategory">Kategorie</label>
+              <select id="dealCategory" required>
+                <option value="Nägel">Nägel</option>
+                <option value="Wimpern">Wimpern</option>
+                <option value="Hautpflege">Hautpflege</option>
+                <option value="Beauty">Weitere Beauty-Behandlung</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="dealTitle">Behandlung</label>
+              <input type="text" id="dealTitle" placeholder="z. B. Gel-Refill inkl. Shellac" required />
+            </div>
+            <div class="field">
+              <label for="dealTime">Datum &amp; Uhrzeit</label>
+              <input type="datetime-local" id="dealTime" required />
+            </div>
+            <div class="field">
+              <label for="dealDuration">Dauer (Minuten)</label>
+              <input type="number" id="dealDuration" value="60" min="15" max="300" required />
+            </div>
+            <div class="field">
+              <label for="dealOldPrice">Normalpreis (€)</label>
+              <input type="number" id="dealOldPrice" step="0.5" min="1" placeholder="65" required />
+            </div>
+            <div class="field">
+              <label for="dealNewPrice">LAST CALL Preis (€)</label>
+              <input type="number" id="dealNewPrice" step="0.5" min="1" placeholder="45" required />
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="dealDesc">Kurzbeschreibung (optional)</label>
+            <input type="text" id="dealDesc" placeholder="z. B. Kurzfristig abgesagter Termin, inkl. Pflegeöl" />
+          </div>
+
+          <label class="checkbox-row">
+            <input type="checkbox" id="dealLastMinute" checked />
+            <span>Als kurzfristig abgesagten <strong>Last-Minute-Deal</strong> markieren (10,1 % Provision bei erfolgreicher Vermittlung)</span>
+          </label>
+
+          <button type="submit" class="btn btn-primary">Termin sofort live schalten</button>
+        </form>
+
+        <h3 class="sub-heading">Deine veröffentlichten Termine</h3>
+        <div id="studioDealsList" class="studio-list"></div>
+      </div>
+
+      <!-- Tab 2: Eingehende Buchungen & Provision -->
+      <div id="studioTabBookings" class="studio-tab-content hidden">
+        <p class="muted-note">
+          Provisionssätze: <strong>5 %</strong> Standard-Termin · <strong>10 %</strong> Neukunde über LAST CALL · <strong>10,1 %</strong> kurzfristiger Last-Minute-Ersatztermin.
+        </p>
+        <div id="studioBookingsList" class="bookings-list"></div>
+      </div>
+
+      <!-- Tab 3: Studio-Profil bearbeiten -->
+      <div id="studioTabProfile" class="studio-tab-content hidden">
+        <form id="studioProfileForm" class="panel-form">
+          <h3>Dein öffentliches Studio-Profil</h3>
+          <div class="form-grid">
+            <div class="field">
+              <label for="profStudioName">Studio-Name</label>
+              <input type="text" id="profStudioName" placeholder="z. B. Velvet Nails &amp; Beauty" required />
+            </div>
+            <div class="field">
+              <label for="profCategory">Hauptkategorie</label>
+              <select id="profCategory">
+                <option value="Nägel">Nägel</option>
+                <option value="Wimpern">Wimpern</option>
+                <option value="Hautpflege">Hautpflege</option>
+                <option value="Beauty">Beauty-Studio</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="profCity">Stadt / Bezirk</label>
+              <input type="text" id="profCity" placeholder="z. B. Wien 1010" required />
+            </div>
+            <div class="field">
+              <label for="profAddress">Straße &amp; Hausnummer</label>
+              <input type="text" id="profAddress" placeholder="z. B. Mariahilfer Straße 42" required />
+            </div>
+            <div class="field">
+              <label for="profPhone">Telefonnummer</label>
+              <input type="tel" id="profPhone" placeholder="+43 660 ..." />
+            </div>
+            <div class="field">
+              <label for="profInstagram">Instagram (@name)</label>
+              <input type="text" id="profInstagram" placeholder="@velvetnails.wien" />
+            </div>
+          </div>
+          <div class="field">
+            <label for="profDesc">Über dein Studio</label>
+            <textarea id="profDesc" rows="3" placeholder="Beschreibe kurz dein Studio, deine Spezialisierungen und Anfahrt..."></textarea>
+          </div>
+          <button type="submit" class="btn btn-primary">Studio-Profil speichern</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- Studio CTA Banner für Gäste -->
+    <section id="partnerCta" class="partner-cta">
+      <div>
+        <span class="eyebrow light">Für Kosmetik- &amp; Beauty-Studios</span>
+        <h2>Nie wieder leere Stühle durch kurzfristige Absagen.</h2>
+        <p>Registriere dein Studio kostenlos, verwalte deine Termine im eigenen Portal und zahle nur bei tatsächlich abgeschlossenen Buchungen.</p>
+      </div>
+      <button type="button" class="btn btn-light btn-lg" onclick="LC.openAuthModal('register', 'studio')">Als Studio registrieren</button>
     </section>
   </main>
 
+  <!-- Footer -->
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>
+        <div class="brand footer-brand">
+          <span class="brand-dot"></span>
+          <span class="brand-text">LAST <em>CALL</em></span>
+        </div>
+        <p class="footer-copy">Online-Buchungsplattform für Beauty-Termine und spontane Last-Minute-Deals.</p>
+      </div>
+      <div class="footer-links">
+        <button type="button" onclick="LC.openLegal('impressum')">Impressum</button>
+        <button type="button" onclick="LC.openLegal('datenschutz')">Datenschutz (DSGVO)</button>
+        <button type="button" onclick="LC.openLegal('agb')">AGB &amp; Stornierung</button>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Auth Modal (Login / Registrierung mit E-Mail-Bestätigung / Passwort vergessen) -->
+  <div class="modal-backdrop" id="authModal" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <button type="button" class="modal-close" onclick="LC.closeModals()">×</button>
+
+      <div class="auth-tabs">
+        <button type="button" class="auth-tab active" id="tabBtnLogin" onclick="LC.switchAuthTab('login')">Einloggen</button>
+        <button type="button" class="auth-tab" id="tabBtnRegister" onclick="LC.switchAuthTab('register')">Account erstellen</button>
+      </div>
+
+      <!-- Login Form -->
+      <form id="loginForm" class="modal-form">
+        <h3>Willkommen zurück</h3>
+        <div class="field">
+          <label for="loginEmail">E-Mail-Adresse</label>
+          <input type="email" id="loginEmail" required placeholder="name@beispiel.at" />
+        </div>
+        <div class="field">
+          <label for="loginPassword">Passwort</label>
+          <input type="password" id="loginPassword" required placeholder="Dein Passwort" />
+        </div>
+        <button type="submit" class="btn btn-primary full-width">Einloggen</button>
+        <button type="button" class="text-link" onclick="LC.switchAuthTab('reset')">Passwort vergessen?</button>
+      </form>
+
+      <!-- Register Form -->
+      <form id="registerForm" class="modal-form hidden">
+        <h3>Kostenlosen Account erstellen</h3>
+        <div class="role-selector">
+          <label class="role-option">
+            <input type="radio" name="regRole" value="customer" checked />
+            <span><strong>Kunde</strong><small>Termine buchen</small></span>
+          </label>
+          <label class="role-option">
+            <input type="radio" name="regRole" value="studio" />
+            <span><strong>Beauty-Studio</strong><small>Termine einstellen</small></span>
+          </label>
+        </div>
+
+        <div class="field">
+          <label for="regName">Vor- und Nachname</label>
+          <input type="text" id="regName" required placeholder="z. B. Lisa Gruber" />
+        </div>
+        <div class="field">
+          <label for="regPhone">Telefonnummer</label>
+          <input type="tel" id="regPhone" required placeholder="+43 660 ..." />
+        </div>
+        <div class="field">
+          <label for="regEmail">E-Mail-Adresse</label>
+          <input type="email" id="regEmail" required placeholder="name@beispiel.at" />
+        </div>
+        <div class="field">
+          <label for="regPassword">Passwort (mind. 6 Zeichen)</label>
+          <input type="password" id="regPassword" minlength="6" required placeholder="Sicheres Passwort" />
+        </div>
+
+        <p class="form-hint">Nach der Registrierung schicken wir dir automatisch einen <strong>Bestätigungslink an deine E-Mail-Adresse</strong>.</p>
+        <button type="submit" class="btn btn-primary full-width">Registrieren &amp; E-Mail senden</button>
+      </form>
+
+      <!-- Reset Password Form -->
+      <form id="resetForm" class="modal-form hidden">
+        <h3>Passwort zurücksetzen</h3>
+        <p class="form-hint">Gib deine E-Mail ein – wir senden dir einen Link zum Zurücksetzen.</p>
+        <div class="field">
+          <label for="resetEmail">E-Mail-Adresse</label>
+          <input type="email" id="resetEmail" required placeholder="name@beispiel.at" />
+        </div>
+        <button type="submit" class="btn btn-primary full-width">Reset-Link senden</button>
+        <button type="button" class="text-link" onclick="LC.switchAuthTab('login')">Zurück zum Login</button>
+      </form>
+    </div>
+  </div>
+
   <!-- Buchungs-Modal -->
-  <div class="modal-backdrop" id="bookingModal">
-    <div class="modal">
-      <h3>Termin verbindlich anfragen</h3>
-      <div class="modal-summary" id="modalSummary"></div>
-      <form class="modal-form" id="bookingForm">
-        <input type="text" id="custName" placeholder="Vor- und Nachname" required />
-        <input type="email" id="custEmail" placeholder="E-Mail-Adresse" required />
-        <input type="tel" id="custPhone" placeholder="Telefonnummer" required />
-        <p class="modal-note">Die Bezahlung erfolgt vor Ort im Studio. Der Behandlungsvertrag kommt direkt mit dem jeweiligen Studio zustande.</p>
+  <div class="modal-backdrop" id="bookingModal" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <button type="button" class="modal-close" onclick="LC.closeModals()">×</button>
+      <h3>Termin verbindlich buchen</h3>
+      <div id="bookingSummary" class="booking-summary"></div>
+
+      <form id="bookingForm" class="modal-form">
+        <div class="field">
+          <label for="bookName">Vor- und Nachname</label>
+          <input type="text" id="bookName" required />
+        </div>
+        <div class="field">
+          <label for="bookEmail">E-Mail-Adresse</label>
+          <input type="email" id="bookEmail" required />
+        </div>
+        <div class="field">
+          <label for="bookPhone">Telefonnummer (für Rückfragen des Studios)</label>
+          <input type="tel" id="bookPhone" required />
+        </div>
+
+        <label class="checkbox-row">
+          <input type="checkbox" id="bookTerms" required />
+          <span>Ich akzeptiere die AGB &amp; Stornierungsbedingungen. Die Bezahlung erfolgt vor Ort im Studio; Vertragspartner der Behandlung ist das jeweilige Studio.</span>
+        </label>
+
         <div class="modal-actions">
-          <button type="button" class="btn btn-outline" onclick="closeModal()">Abbrechen</button>
-          <button type="submit" class="btn btn-primary">Jetzt buchen</button>
+          <button type="button" class="btn btn-outline" onclick="LC.closeModals()">Abbrechen</button>
+          <button type="submit" class="btn btn-primary">Jetzt verbindlich buchen</button>
         </div>
       </form>
     </div>
   </div>
 
-  <footer>
-    <strong>LAST CALL</strong> – Deine Beauty-Buchungsplattform
-    <div class="footer-links">
-      <a href="#impressum" onclick="alert('Hier folgt dein Impressum nach WKO-Vorgaben.')">Impressum</a>
-      <a href="#datenschutz" onclick="alert('Hier folgt deine DSGVO-Datenschutzerklärung.')">Datenschutz</a>
-      <a href="#agb" onclick="alert('Hier folgen deine AGB &amp; Stornierungsbedingungen.')">AGB &amp; Storno</a>
+  <!-- Rechtliches Modal -->
+  <div class="modal-backdrop" id="legalModal" role="dialog" aria-modal="true">
+    <div class="modal-card modal-wide">
+      <button type="button" class="modal-close" onclick="LC.closeModals()">×</button>
+      <h3 id="legalTitle">Rechtliche Hinweise</h3>
+      <div id="legalContent" class="legal-content"></div>
     </div>
-  </footer>
+  </div>
 
-  <script>
-    let deals = [
-      {
-        id: 1,
-        category: "Nägel",
-        title: "Gel-Nägel Auffüllen inkl. Farbe",
-        studio: "Velvet Nails – Wien 1010",
-        time: "Heute, 15:30 Uhr",
-        oldPrice: 55,
-        newPrice: 39,
-        lastMinute: true,
-        booked: false
-      },
-      {
-        id: 2,
-        category: "Wimpern",
-        title: "Lash Lifting + Färben",
-        studio: "Glow &amp; Lashes – Wien 1070",
-        time: "Heute, 17:00 Uhr",
-        oldPrice: 65,
-        newPrice: 45,
-        lastMinute: true,
-        booked: false
-      },
-      {
-        id: 3,
-        category: "Hautpflege",
-        title: "Hydra-Glow Gesichtsbehandlung",
-        studio: "Bordeaux Skin Lounge – Wr. Neustadt",
-        time: "Morgen, 11:00 Uhr",
-        oldPrice: 89,
-        newPrice: 69,
-        lastMinute: false,
-        booked: false
-      }
-    ];
+  <!-- Toast-Benachrichtigungen -->
+  <div id="toastContainer" class="toast-container"></div>
 
-    let activeFilter = "Alle";
-    let selectedDealId = null;
-
-    function renderDeals() {
-      const grid = document.getElementById("dealsGrid");
-      const filtered = deals.filter(d => {
-        if (activeFilter === "Alle") return true;
-        if (activeFilter === "Last-Minute") return d.lastMinute;
-        return d.category === activeFilter;
-      });
-
-      grid.innerHTML = filtered.map(d => {
-        const discount = Math.round((1 - d.newPrice / d.oldPrice) * 100);
-        return `
-          <div class="card">
-            <div>
-              <div class="card-top">
-                <span class="cat-tag">${d.category}</span>
-                ${discount > 0 ? `<span class="deal-tag">-${discount}% LAST CALL</span>` : ""}
-              </div>
-              <h3 style="margin-top:10px;">${d.title}</h3>
-              <div class="studio-info">${d.studio}</div>
-            </div>
-            <div class="slot-time">${d.time}</div>
-            <div class="card-footer">
-              <div>
-                ${d.oldPrice > d.newPrice ? `<span class="price-old">${d.oldPrice} €</span>` : ""}
-                <span class="price-new">${d.newPrice} €</span>
-              </div>
-              ${
-                d.booked
-                  ? `<span class="booked-label">Gebucht ✓</span>`
-                  : `<button class="btn btn-primary" onclick="openModal(${d.id})">Buchen</button>`
-              }
-            </div>
-          </div>
-        `;
-      }).join("");
-    }
-
-    function filterDeals(cat, btn) {
-      activeFilter = cat;
-      document.querySelectorAll(".filter-btn").forEach(b => b.classList.remove("active"));
-      btn.classList.add("active");
-      renderDeals();
-    }
-
-    function openModal(id) {
-      selectedDealId = id;
-      const deal = deals.find(d => d.id === id);
-      document.getElementById("modalSummary").innerHTML =
-        `<strong>${deal.title}</strong><br>${deal.studio}<br>${deal.time} · <strong>${deal.newPrice} €</strong>`;
-      document.getElementById("bookingModal").classList.add("open");
-    }
-
-    function closeModal() {
-      document.getElementById("bookingModal").classList.remove("open");
-    }
-
-    document.getElementById("bookingForm").addEventListener("submit", function (e) {
-      e.preventDefault();
-      const deal = deals.find(d => d.id === selectedDealId);
-      if (deal) deal.booked = true;
-      closeModal();
-      this.reset();
-      renderDeals();
-      alert("Buchung erfolgreich eingetragen! (Demo-Modus – als Nächstes verbinden wir Supabase für echte Buchungen.)");
-    });
-
-    document.getElementById("studioForm").addEventListener("submit", function (e) {
-      e.preventDefault();
-      deals.unshift({
-        id: Date.now(),
-        studio: document.getElementById("stStudio").value,
-        category: document.getElementById("stCat").value,
-        title: document.getElementById("stTitle").value,
-        time: document.getElementById("stTime").value,
-        oldPrice: Number(document.getElementById("stOld").value),
-        newPrice: Number(document.getElementById("stNew").value),
-        lastMinute: true,
-        booked: false
-      });
-      this.reset();
-      renderDeals();
-      window.scrollTo({ top: document.getElementById("termine").offsetTop - 80, behavior: "smooth" });
-    });
-
-    renderDeals();
-  </script>
+  <!-- Supabase Bibliothek & unsere App-Logik -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="app.js"></script>
 </body>
 </html>
