@@ -1392,3 +1392,159 @@ window.LC = {
     });
   }
 })();
+/* ==========================================================================
+   APPLE MORPH ENGINE – Spotlight, Theme, Sliding Pills, 3D Tilt & Scroll Morph
+   ========================================================================== */
+(function initAppleMorphEngine() {
+  // 1. Dark/Light Theme (Standard: dark)
+  const savedTheme = localStorage.getItem("lastcall_theme") || "dark";
+  document.documentElement.setAttribute("data-theme", savedTheme);
+
+  const updateThemeIcon = () => {
+    const btn = document.getElementById("themeToggleBtn");
+    if (!btn) return;
+    const isLight = document.documentElement.getAttribute("data-theme") === "light";
+    btn.textContent = isLight ? "☾" : "☀";
+  };
+  updateThemeIcon();
+
+  window.LC.toggleTheme = function () {
+    const current = document.documentElement.getAttribute("data-theme") || "dark";
+    const next = current === "dark" ? "light" : "dark";
+    document.documentElement.setAttribute("data-theme", next);
+    localStorage.setItem("lastcall_theme", next);
+    updateThemeIcon();
+  };
+
+  // 2. Mausfolgendes Ambient-Spotlight
+  const spotlight = document.getElementById("ambientSpotlight");
+  if (spotlight) {
+    window.addEventListener("mousemove", (e) => {
+      spotlight.style.background = `radial-gradient(circle 760px at ${e.clientX}px ${e.clientY}px, rgba(255, 55, 95, 0.09), transparent 70%)`;
+    }, { passive: true });
+  }
+
+  // 3. Header Glass-Morph beim Scrollen
+  const header = document.querySelector(".site-header");
+  const syncHeader = () => {
+    if (header) header.classList.toggle("scrolled", window.scrollY > 24);
+  };
+  window.addEventListener("scroll", syncHeader, { passive: true });
+  syncHeader();
+
+  // 4. Sliding Morph-Pill für Filter-Bar & Studio-Tabs
+  const pillTrackers = [];
+
+  function attachMorphPill(containerSelector, itemSelector) {
+    const container = document.querySelector(containerSelector);
+    if (!container) return;
+
+    container.classList.add("has-morph-pill");
+    const pill = document.createElement("span");
+    pill.className = "morph-pill-indicator";
+    container.prepend(pill);
+
+    const moveToActive = () => {
+      const active = container.querySelector(`${itemSelector}.active`);
+      if (!active || active.offsetWidth === 0) {
+        pill.classList.remove("ready");
+        return;
+      }
+      pill.style.width = `${active.offsetWidth}px`;
+      pill.style.height = `${active.offsetHeight}px`;
+      pill.style.transform = `translate3d(${active.offsetLeft}px, ${active.offsetTop}px, 0)`;
+      pill.classList.toggle("is-hot", active.classList.contains("hot"));
+      pill.classList.add("ready");
+    };
+
+    container.addEventListener("click", () => requestAnimationFrame(moveToActive));
+    pillTrackers.push(moveToActive);
+    requestAnimationFrame(moveToActive);
+  }
+
+  function syncAllPills() {
+    pillTrackers.forEach((fn) => fn());
+  }
+
+  // Auch aktualisieren, wenn Kategorien per Schnellkarte oder Reset geändert werden
+  ["quickSelectCategory", "resetFilters", "switchStudioTab"].forEach((fnName) => {
+    const orig = window.LC[fnName];
+    if (typeof orig === "function") {
+      window.LC[fnName] = function (...args) {
+        const res = orig.apply(this, args);
+        requestAnimationFrame(syncAllPills);
+        return res;
+      };
+    }
+  });
+
+  // 5. 3D-Tilt & Liquid-Glass Lichtreflex auf allen Karten (inkl. dynamischer Deals)
+  const TILT_SELECTOR = ".deal-card, .cat-card, .step-card, .kpi-card";
+  let activeTiltCard = null;
+
+  function resetTiltCard() {
+    if (!activeTiltCard) return;
+    activeTiltCard.classList.remove("is-tilting");
+    activeTiltCard.style.transform = "";
+    activeTiltCard = null;
+  }
+
+  document.addEventListener("mousemove", (e) => {
+    const card = e.target.closest(TILT_SELECTOR);
+    if (card !== activeTiltCard) {
+      resetTiltCard();
+      activeTiltCard = card;
+    }
+    if (!card) return;
+
+    const rect = card.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    const rotY = ((x / rect.width) - 0.5) * 6;
+    const rotX = ((y / rect.height) - 0.5) * -6;
+
+    card.classList.add("is-tilting");
+    card.style.setProperty("--mx", `${x}px`);
+    card.style.setProperty("--my", `${y}px`);
+    card.style.transform = `perspective(900px) rotateX(${rotX.toFixed(2)}deg) rotateY(${rotY.toFixed(2)}deg) translateY(-4px)`;
+  }, { passive: true });
+
+  document.addEventListener("mouseleave", resetTiltCard);
+
+  // 6. Scroll-Reveal Blur & Scale Morph (IntersectionObserver)
+  function initScrollReveal() {
+    const targets = [
+      { sel: ".section-head, .panel-header", cls: "reveal-blur" },
+      { sel: ".hero-search-panel, .studio-showcase, .dashboard-panel", cls: "reveal-scale" },
+      { sel: ".cat-card, .step-card, .faq-item, .hero-stat", cls: "reveal-up", stagger: true },
+    ];
+
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add("visible");
+          observer.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.1, rootMargin: "0px 0px -30px 0px" });
+
+    targets.forEach(({ sel, cls, stagger }) => {
+      document.querySelectorAll(sel).forEach((el, idx) => {
+        el.classList.add(cls);
+        if (stagger) {
+          el.style.setProperty("--delay", `${(idx % 4) * 0.07}s`);
+        }
+        observer.observe(el);
+      });
+    });
+  }
+
+  document.addEventListener("DOMContentLoaded", () => {
+    attachMorphPill("#filterBar", ".filter-pill");
+    attachMorphPill(".studio-tabs", ".tab-btn");
+    initScrollReveal();
+    setTimeout(syncAllPills, 250);
+  });
+
+  window.addEventListener("resize", syncAllPills, { passive: true });
+})();
