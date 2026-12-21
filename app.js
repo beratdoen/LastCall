@@ -1364,3 +1364,31 @@ window.LC = {
     document.getElementById("legalModal").classList.add("open");
   },
 };
+/* --- Apple Ambient Spotlight & Theme Toggle --- */
+(function initAppleEffects() {
+  const savedTheme = localStorage.getItem("lastcall_theme") || "dark";
+  document.documentElement.setAttribute("data-theme", savedTheme);
+
+  const updateBtn = () => {
+    const btn = document.getElementById("themeToggleBtn");
+    if (!btn) return;
+    const isLight = document.documentElement.getAttribute("data-theme") === "light";
+    btn.textContent = isLight ? "☾" : "☀";
+  };
+  updateBtn();
+
+  window.LC.toggleTheme = function () {
+    const current = document.documentElement.getAttribute("data-theme") || "dark";
+    const next = current === "dark" ? "light" : "dark";
+    document.documentElement.setAttribute("data-theme", next);
+    localStorage.setItem("lastcall_theme", next);
+    updateBtn();
+  };
+
+  const spotlight = document.getElementById("ambientSpotlight");
+  if (spotlight) {
+    window.addEventListener("mousemove", (e) => {
+      spotlight.style.background = `radial-gradient(circle 760px at ${e.clientX}px ${e.clientY}px, rgba(255, 55, 95, 0.085), transparent 70%)`;
+    });
+  }
+})();
