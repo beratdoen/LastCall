@@ -1,79 +1,183 @@
 /* ==========================================================================
-   LAST CALL – Hauptlogik (Supabase Datenbank, Auth & E-Mail-Bestätigung)
+   LAST CALL v2.0 – Supabase Live-DB, Auth, E-Mail-Bestätigung & Studio-Portal
    ========================================================================== */
 
-// HIER deine echten Supabase-Daten eintragen (Project Settings -> API):
 const SUPABASE_URL = "https://ofpdadjdznnyfynjwkzx.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_2urIsohnljLQdtPHikZqmQ_IkxNvSvu";
 
-const isConfigured =
-  SUPABASE_URL.startsWith("https://") &&
-  !SUPABASE_URL.includes("DEINE_SUPABASE_URL") &&
-  SUPABASE_ANON_KEY.length > 20;
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-const db = isConfigured
-  ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
-  : null;
+const FAVORITES_KEY = "lastcall_favorites_v2";
+
+function loadSavedFavorites() {
+  try {
+    return JSON.parse(localStorage.getItem(FAVORITES_KEY) || "[]");
+  } catch {
+    return [];
+  }
+}
+
+function futureIso(hoursFromNow) {
+  const d = new Date(Date.now() + hoursFromNow * 3600 * 1000);
+  d.setMinutes(Math.round(d.getMinutes() / 15) * 15, 0, 0);
+  return d.toISOString();
+}
+
+// Realistische Vorschau-Termine (werden angezeigt, solange noch keine echten Termine in Supabase liegen)
+function buildShowcaseDeals() {
+  return [
+    {
+      id: "demo-1",
+      isDemo: true,
+      category: "Nägel",
+      title: "Gel-Nägel Auffüllen inkl. Shellac & Pflege",
+      description: "Kurzfristig abgesagter Nachmittags-Slot. Freie Farbwahl aus über 90 Bordeaux-, Nude- und Trendtönen.",
+      appointment_time: futureIso(2.5),
+      duration_min: 60,
+      old_price: 59,
+      new_price: 39,
+      is_last_minute: true,
+      status: "frei",
+      studios: {
+        studio_name: "Velvet Nails Lounge",
+        city: "Wien 1010",
+        address: "Graben 14, Stiege 2",
+        phone: "+43 660 112 34 56",
+        instagram: "@velvetnails.wien",
+        description: "Modernes Nagelstudio im Herzen Wiens mit Fokus auf präzise Russian Manicure und langlebiges Gel.",
+      },
+    },
+    {
+      id: "demo-2",
+      isDemo: true,
+      category: "Wimpern",
+      title: "Lash Lifting + Färben + Keratin-Boost",
+      description: "Natürlicher Schwung für 6 bis 8 Wochen – perfekt ohne Wimpernzange.",
+      appointment_time: futureIso(4),
+      duration_min: 50,
+      old_price: 68,
+      new_price: 45,
+      is_last_minute: true,
+      status: "frei",
+      studios: {
+        studio_name: "Glow & Lashes Atelier",
+        city: "Wien 1070",
+        address: "Neubaugasse 32",
+        phone: "+43 664 556 78 90",
+        instagram: "@glowlashes.1070",
+        description: "Spezialisiert auf sanftes Lash Lifting, Brow Lamination und feine 1:1 Wimpernverlängerung.",
+      },
+    },
+    {
+      id: "demo-3",
+      isDemo: true,
+      category: "Hautpflege",
+      title: "Hydra-Glow Tiefenreinigung & Hyaluron-Maske",
+      description: "Intensive Ausreinigung, sanftes Enzympeeling und sofortiger Glow-Effekt ohne Rötungen.",
+      appointment_time: futureIso(22),
+      duration_min: 75,
+      old_price: 98,
+      new_price: 69,
+      is_last_minute: true,
+      status: "frei",
+      studios: {
+        studio_name: "Bordeaux Skin Clinic",
+        city: "Wr. Neustadt",
+        address: "Hauptplatz 8",
+        phone: "+43 676 334 12 09",
+        instagram: "@bordeauxskin.at",
+        description: "Apparative Kosmetik und individuelle Hautpflege-Konzepte in entspannter Boutique-Atmosphäre.",
+      },
+    },
+    {
+      id: "demo-4",
+      isDemo: true,
+      category: "Beauty",
+      title: "Brow Lifting + Formen & Färben",
+      description: "Perfekt definierte Augenbrauen in 40 Minuten – inkl. pflegendem Serum.",
+      appointment_time: futureIso(6),
+      duration_min: 40,
+      old_price: 48,
+      new_price: 32,
+      is_last_minute: true,
+      status: "frei",
+      studios: {
+        studio_name: "Studio Rosé Beauty",
+        city: "Wien 1060",
+        address: "Mariahilfer Straße 61",
+        phone: "+43 660 889 45 12",
+        instagram: "@studiorose.wien",
+        description: "Boutique-Studio für Augenbrauen, Make-up und kleine Beauty-Auszeiten mitten auf der Mahü.",
+      },
+    },
+    {
+      id: "demo-5",
+      isDemo: true,
+      category: "Nägel",
+      title: "Spa-Pediküre mit Shellac & Fußmassage",
+      description: "Pflegebad, gründliche Hornhautentfernung, Lackierung nach Wunsch und entspannende Massage.",
+      appointment_time: futureIso(27),
+      duration_min: 60,
+      old_price: 64,
+      new_price: 49,
+      is_last_minute: false,
+      status: "frei",
+      studios: {
+        studio_name: "Chérie Nails & Spa",
+        city: "Mödling",
+        address: "Hauptstraße 24",
+        phone: "+43 650 741 22 18",
+        instagram: "@cherienails.moedling",
+        description: "Hygienisches Wohlfühlstudio für Maniküre, Pediküre und Wellness-Behandlungen.",
+      },
+    },
+    {
+      id: "demo-6",
+      isDemo: true,
+      category: "Wimpern",
+      title: "Wimpernverlängerung Soft-Volumen (Neuset)",
+      description: "Federleichter Volumen-Look, individuell an deine Augenform angepasst.",
+      appointment_time: futureIso(50),
+      duration_min: 105,
+      old_price: 129,
+      new_price: 94,
+      is_last_minute: true,
+      status: "frei",
+      studios: {
+        studio_name: "Maison Belleza",
+        city: "Wien 1030",
+        address: "Landstraßer Hauptstraße 48",
+        phone: "+43 664 210 98 33",
+        instagram: "@maisonbelleza.vienna",
+        description: "Zertifizierte Lash-Artists mit Fokus auf schonende Applikation und maximale Haltbarkeit.",
+      },
+    },
+  ];
+}
 
 const state = {
   user: null,
   profile: null,
   studio: null,
-  deals: [],
+  liveDeals: [],
+  showcaseDeals: buildShowcaseDeals(),
+  showShowcaseOverlay: false,
   customerBookings: [],
+  studioDeals: [],
   studioBookings: [],
+  favorites: loadSavedFavorites(),
+  onlyFavorites: false,
   activeFilter: "Alle",
   searchQuery: "",
+  timeFilter: "all",
+  maxPrice: 150,
   sortBy: "soonest",
   selectedDeal: null,
 };
 
-// Beispiel-Daten nur für den Demo-Modus (vor Supabase-Verbindung)
-const DEMO_DEALS = [
-  {
-    id: "demo-1",
-    category: "Nägel",
-    title: "Gel-Nägel Auffüllen inkl. Farbe",
-    description: "Kurzfristig abgesagter Nachmittagstermin inkl. Nagelhautpflege.",
-    appointment_time: new Date(Date.now() + 3 * 3600 * 1000).toISOString(),
-    duration_min: 60,
-    old_price: 59,
-    new_price: 39,
-    is_last_minute: true,
-    status: "frei",
-    studios: { studio_name: "Velvet Nails", city: "Wien 1010", address: "Graben 14" },
-  },
-  {
-    id: "demo-2",
-    category: "Wimpern",
-    title: "Lash Lifting + Färben + Keratin",
-    description: "Sofort buchbarer Last-Call-Slot mit natürlichem Schwung.",
-    appointment_time: new Date(Date.now() + 5 * 3600 * 1000).toISOString(),
-    duration_min: 45,
-    old_price: 68,
-    new_price: 46,
-    is_last_minute: true,
-    status: "frei",
-    studios: { studio_name: "Glow & Lashes", city: "Wien 1070", address: "Neubaugasse 32" },
-  },
-  {
-    id: "demo-3",
-    category: "Hautpflege",
-    title: "Hydra-Glow Tiefenreinigung",
-    description: "Intensive Feuchtigkeitsbehandlung für strahlende Haut.",
-    appointment_time: new Date(Date.now() + 26 * 3600 * 1000).toISOString(),
-    duration_min: 75,
-    old_price: 95,
-    new_price: 74,
-    is_last_minute: false,
-    status: "frei",
-    studios: { studio_name: "Bordeaux Skin Lounge", city: "Wr. Neustadt", address: "Hauptplatz 8" },
-  },
-];
-
 /* --- Hilfsfunktionen --- */
-function escapeHtml(value) {
-  return String(value ?? "")
+function escapeHtml(val) {
+  return String(val ?? "")
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
@@ -92,8 +196,37 @@ function formatDateTime(iso) {
   }) + " Uhr";
 }
 
+function formatCountdown(iso) {
+  const diffMs = new Date(iso).getTime() - Date.now();
+  if (diffMs <= 0) return "Bald / abgelaufen";
+  const mins = Math.floor(diffMs / 60000);
+  const hours = Math.floor(mins / 60);
+  const days = Math.floor(hours / 24);
+  if (days >= 2) return `In ${days} Tagen`;
+  if (hours >= 24) return "Morgen";
+  if (hours >= 1) return `In ${hours} Std. ${mins % 60} Min.`;
+  return `In ${mins} Min.`;
+}
+
 function formatEuro(num) {
   return Number(num || 0).toFixed(2).replace(".", ",") + " €";
+}
+
+function toDatetimeLocalValue(iso) {
+  const d = new Date(iso);
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function categoryCssClass(cat) {
+  if (cat === "Nägel") return "cat-naegel";
+  if (cat === "Wimpern") return "cat-wimpern";
+  if (cat === "Hautpflege") return "cat-hautpflege";
+  return "cat-beauty";
+}
+
+function shortBookingCode(id) {
+  return "LC-" + String(id || "0000").replace(/-/g, "").slice(0, 6).toUpperCase();
 }
 
 function showToast(message, type = "info") {
@@ -105,19 +238,28 @@ function showToast(message, type = "info") {
   setTimeout(() => el.remove(), 4500);
 }
 
+function getActiveDealSource() {
+  if (state.liveDeals.length > 0 && !state.showShowcaseOverlay) {
+    return state.liveDeals;
+  }
+  if (state.liveDeals.length > 0 && state.showShowcaseOverlay) {
+    return [...state.liveDeals, ...state.showcaseDeals];
+  }
+  return state.showcaseDeals;
+}
+
 /* --- Initialisierung --- */
 document.addEventListener("DOMContentLoaded", async () => {
   bindUIEvents();
+  updateFavoritesBadge();
+  updateCommissionCalculator();
 
-  if (!isConfigured) {
-    document.getElementById("setupBanner").classList.remove("hidden");
-    state.deals = [...DEMO_DEALS];
-    renderDeals();
-    updateHeroStats();
-    return;
+  // Standardzeit im Studio-Formular auf +3 Stunden vorbelegen
+  const dealTimeInput = document.getElementById("dealTime");
+  if (dealTimeInput) {
+    dealTimeInput.value = toDatetimeLocalValue(futureIso(3));
   }
 
-  // Session & Login-Status aus Supabase laden
   const { data } = await db.auth.getSession();
   await handleSessionChange(data.session);
 
@@ -126,15 +268,24 @@ document.addEventListener("DOMContentLoaded", async () => {
   });
 
   await loadPublicDeals();
+
+  // Live-Countdowns jede Minute aktualisieren
+  setInterval(() => {
+    renderDeals();
+  }, 60000);
 });
 
 function bindUIEvents() {
-  // Mobile Menü
   document.getElementById("menuToggle").addEventListener("click", () => {
     document.getElementById("navLinks").classList.toggle("open");
   });
 
-  // Kategorie-Filter
+  document.querySelectorAll(".nav-links a").forEach((a) => {
+    a.addEventListener("click", () => {
+      document.getElementById("navLinks").classList.remove("open");
+    });
+  });
+
   document.querySelectorAll(".filter-pill").forEach((btn) => {
     btn.addEventListener("click", () => {
       document.querySelectorAll(".filter-pill").forEach((b) => b.classList.remove("active"));
@@ -144,9 +295,13 @@ function bindUIEvents() {
     });
   });
 
-  // Suche & Sortierung
   document.getElementById("searchInput").addEventListener("input", (e) => {
     state.searchQuery = e.target.value.trim().toLowerCase();
+    renderDeals();
+  });
+
+  document.getElementById("timeFilterSelect").addEventListener("change", (e) => {
+    state.timeFilter = e.target.value;
     renderDeals();
   });
 
@@ -155,17 +310,25 @@ function bindUIEvents() {
     renderDeals();
   });
 
-  // Studio-Tabs
-  document.querySelectorAll("[data-studio-tab]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      document.querySelectorAll("[data-studio-tab]").forEach((b) => b.classList.remove("active"));
-      btn.classList.add("active");
-      const target = btn.dataset.studioTab;
-      document.getElementById("studioTabDeals").classList.toggle("hidden", target !== "deals");
-      document.getElementById("studioTabBookings").classList.toggle("hidden", target !== "bookings");
-      document.getElementById("studioTabProfile").classList.toggle("hidden", target !== "profile");
-    });
+  document.getElementById("priceRange").addEventListener("input", (e) => {
+    state.maxPrice = Number(e.target.value);
+    document.getElementById("priceRangeLabel").textContent = `${state.maxPrice} €`;
+    renderDeals();
   });
+
+  document.querySelectorAll("[data-studio-tab]").forEach((btn) => {
+    btn.addEventListener("click", () => LC.switchStudioTab(btn.dataset.studioTab));
+  });
+
+  // Live-Vorschau beim Tippen im Studio-Profil
+  ["profStudioName", "profCategory", "profCity", "profAddress", "profPhone", "profInstagram", "profDesc"].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener("input", renderStudioProfilePreview);
+  });
+
+  // Provisions-Rechner
+  document.getElementById("calcPrice").addEventListener("input", updateCommissionCalculator);
+  document.getElementById("calcType").addEventListener("change", updateCommissionCalculator);
 
   // Formulare
   document.getElementById("loginForm").addEventListener("submit", handleLogin);
@@ -173,14 +336,30 @@ function bindUIEvents() {
   document.getElementById("resetForm").addEventListener("submit", handlePasswordReset);
   document.getElementById("bookingForm").addEventListener("submit", handleBookingSubmit);
   document.getElementById("studioProfileForm").addEventListener("submit", handleSaveStudioProfile);
-  document.getElementById("createDealForm").addEventListener("submit", handleCreateDeal);
+  document.getElementById("createDealForm").addEventListener("submit", handleSaveDeal);
 
-  // Modals schließen bei Klick auf Hintergrund
+  // Modals schließen bei Klick auf Hintergrund oder ESC
   document.querySelectorAll(".modal-backdrop").forEach((backdrop) => {
     backdrop.addEventListener("click", (e) => {
       if (e.target === backdrop) LC.closeModals();
     });
   });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") LC.closeModals();
+  });
+}
+
+/* --- Provisions-Rechner --- */
+function updateCommissionCalculator() {
+  const price = Math.max(0, Number(document.getElementById("calcPrice").value || 0));
+  const rate = Number(document.getElementById("calcType").value || 10.1);
+  const commission = (price * rate) / 100;
+  const studioGets = price - commission;
+
+  document.getElementById("calcStudioGets").textContent = formatEuro(studioGets);
+  document.getElementById("calcLastCallGets").textContent = formatEuro(commission);
+  document.getElementById("calcRateLabel").textContent = `Provision (${String(rate).replace(".", ",")} %)`;
 }
 
 /* --- Auth & Session --- */
@@ -189,7 +368,7 @@ async function handleSessionChange(session) {
   state.profile = null;
   state.studio = null;
 
-  if (state.user && db) {
+  if (state.user) {
     const { data: profile } = await db
       .from("profiles")
       .select("*")
@@ -223,14 +402,14 @@ function renderAuthUI() {
 
   if (!state.user) {
     navArea.innerHTML = `
-      <button type="button" class="btn btn-ghost" onclick="LC.openAuthModal('login')">Einloggen</button>
-      <button type="button" class="btn btn-primary" onclick="LC.openAuthModal('register')">Registrieren</button>
+      <button type="button" class="btn btn-ghost btn-sm" onclick="LC.openAuthModal('login')">Einloggen</button>
+      <button type="button" class="btn btn-primary btn-sm" onclick="LC.openAuthModal('register')">Registrieren</button>
     `;
     navCustomer.classList.add("hidden");
     navStudio.classList.add("hidden");
     customerSec.classList.add("hidden");
     studioSec.classList.add("hidden");
-    partnerCta.classList.remove("hidden");
+    if (partnerCta) partnerCta.classList.remove("hidden");
     return;
   }
 
@@ -252,16 +431,11 @@ function renderAuthUI() {
 
   navStudio.classList.toggle("hidden", !isStudio);
   studioSec.classList.toggle("hidden", !isStudio);
-  partnerCta.classList.toggle("hidden", isStudio);
+  if (partnerCta) partnerCta.classList.toggle("hidden", isStudio);
 }
 
 async function handleRegister(e) {
   e.preventDefault();
-  if (!isConfigured) {
-    showToast("Bitte zuerst Supabase in app.js eintragen, um echte Accounts anzulegen.", "error");
-    return;
-  }
-
   const fullName = document.getElementById("regName").value.trim();
   const phone = document.getElementById("regPhone").value.trim();
   const email = document.getElementById("regEmail").value.trim();
@@ -284,16 +458,11 @@ async function handleRegister(e) {
 
   e.target.reset();
   LC.closeModals();
-  showToast("Account erstellt! Bitte klicke auf den Bestätigungslink in deiner E-Mail.", "success");
+  showToast("Account erstellt! Klicke jetzt auf den Bestätigungslink in deiner E-Mail.", "success");
 }
 
 async function handleLogin(e) {
   e.preventDefault();
-  if (!isConfigured) {
-    showToast("Bitte zuerst Supabase in app.js eintragen.", "error");
-    return;
-  }
-
   const email = document.getElementById("loginEmail").value.trim();
   const password = document.getElementById("loginPassword").value;
 
@@ -305,17 +474,13 @@ async function handleLogin(e) {
 
   e.target.reset();
   LC.closeModals();
-  showToast("Erfolgreich eingeloggt!", "success");
+  showToast("Willkommen zurück bei LAST CALL!", "success");
 }
 
 async function handlePasswordReset(e) {
   e.preventDefault();
-  if (!isConfigured) {
-    showToast("Bitte zuerst Supabase in app.js eintragen.", "error");
-    return;
-  }
-
   const email = document.getElementById("resetEmail").value.trim();
+
   const { error } = await db.auth.resetPasswordForEmail(email, {
     redirectTo: window.location.origin,
   });
@@ -327,46 +492,88 @@ async function handlePasswordReset(e) {
 
   e.target.reset();
   LC.closeModals();
-  showToast("Falls die E-Mail existiert, wurde ein Reset-Link gesendet.", "success");
+  showToast("Falls die E-Mail registriert ist, wurde ein Reset-Link gesendet.", "success");
 }
 
-/* --- Öffentliche Termine laden & anzeigen --- */
+/* --- Öffentliche Termine laden & rendern --- */
 async function loadPublicDeals() {
-  if (!db) return;
-
   const { data, error } = await db
     .from("deals")
-    .select("*, studios(studio_name, city, address, instagram)")
+    .select("*, studios(studio_name, city, address, phone, instagram, description)")
     .eq("status", "frei")
     .order("appointment_time", { ascending: true });
 
   if (error) {
-    showToast("Termine konnten nicht geladen werden: " + error.message, "error");
-    return;
+    showToast("Live-Datenbank nicht erreichbar – zeige Vorschau-Termine.", "info");
+    state.liveDeals = [];
+  } else {
+    state.liveDeals = data || [];
   }
 
-  state.deals = data || [];
+  const banner = document.getElementById("showcaseBanner");
+  const toggleBtn = document.getElementById("toggleShowcaseBtn");
+
+  if (state.liveDeals.length === 0) {
+    banner.classList.remove("hidden");
+    toggleBtn.classList.add("hidden");
+  } else {
+    banner.classList.add("hidden");
+    toggleBtn.classList.remove("hidden");
+    toggleBtn.textContent = state.showShowcaseOverlay ? "Beispiele ausblenden" : "Beispiele mit anzeigen";
+  }
+
   renderDeals();
   updateHeroStats();
 }
 
 function updateHeroStats() {
-  document.getElementById("statDealsCount").textContent = state.deals.length;
-  const uniqueStudios = new Set(state.deals.map((d) => d.studios?.studio_name).filter(Boolean));
+  const source = getActiveDealSource();
+  document.getElementById("statDealsCount").textContent = source.length;
+
+  const uniqueStudios = new Set(source.map((d) => d.studios?.studio_name).filter(Boolean));
   document.getElementById("statStudiosCount").textContent = uniqueStudios.size;
+
+  const discounts = source
+    .filter((d) => Number(d.old_price) > Number(d.new_price))
+    .map((d) => Math.round((1 - d.new_price / d.old_price) * 100));
+
+  const avg = discounts.length
+    ? Math.round(discounts.reduce((a, b) => a + b, 0) / discounts.length)
+    : 0;
+  document.getElementById("statAvgDiscount").textContent = `${avg} %`;
+}
+
+function matchesTimeFilter(iso) {
+  if (state.timeFilter === "all") return true;
+  const now = new Date();
+  const target = new Date(iso);
+  const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const startTomorrow = new Date(startToday.getTime() + 86400000);
+  const startDayAfter = new Date(startToday.getTime() + 2 * 86400000);
+  const inSevenDays = new Date(startToday.getTime() + 7 * 86400000);
+
+  if (state.timeFilter === "today") return target >= now && target < startTomorrow;
+  if (state.timeFilter === "tomorrow") return target >= startTomorrow && target < startDayAfter;
+  if (state.timeFilter === "week") return target >= now && target < inSevenDays;
+  return true;
 }
 
 function renderDeals() {
   const grid = document.getElementById("dealsGrid");
   const empty = document.getElementById("dealsEmpty");
+  const meta = document.getElementById("resultsMeta");
+  const source = getActiveDealSource();
 
-  let list = state.deals.filter((d) => {
+  let list = source.filter((d) => {
+    if (state.onlyFavorites && !state.favorites.includes(d.id)) return false;
+    if (Number(d.new_price) > state.maxPrice) return false;
+    if (!matchesTimeFilter(d.appointment_time)) return false;
     if (state.activeFilter === "Last-Minute" && !d.is_last_minute) return false;
     if (state.activeFilter !== "Alle" && state.activeFilter !== "Last-Minute" && d.category !== state.activeFilter) {
       return false;
     }
     if (state.searchQuery) {
-      const hay = `${d.title} ${d.category} ${d.description || ""} ${d.studios?.studio_name || ""} ${d.studios?.city || ""}`.toLowerCase();
+      const hay = `${d.title} ${d.category} ${d.description || ""} ${d.studios?.studio_name || ""} ${d.studios?.city || ""} ${d.studios?.address || ""}`.toLowerCase();
       if (!hay.includes(state.searchQuery)) return false;
     }
     return true;
@@ -375,12 +582,20 @@ function renderDeals() {
   list.sort((a, b) => {
     if (state.sortBy === "price-asc") return Number(a.new_price) - Number(b.new_price);
     if (state.sortBy === "discount") {
-      const discA = 1 - a.new_price / a.old_price;
-      const discB = 1 - b.new_price / b.old_price;
-      return discB - discA;
+      const da = a.old_price > 0 ? 1 - a.new_price / a.old_price : 0;
+      const dbv = b.old_price > 0 ? 1 - b.new_price / b.old_price : 0;
+      return dbv - da;
     }
     return new Date(a.appointment_time) - new Date(b.appointment_time);
   });
+
+  const modeLabel = state.liveDeals.length === 0
+    ? "Beispiel-Vorschau"
+    : state.showShowcaseOverlay
+      ? "Live + Beispiele"
+      : "Live aus Supabase";
+
+  meta.textContent = `${list.length} von ${source.length} Terminen angezeigt (${modeLabel})${state.onlyFavorites ? " · Merkliste aktiv" : ""}`;
 
   if (list.length === 0) {
     grid.innerHTML = "";
@@ -390,51 +605,80 @@ function renderDeals() {
 
   empty.classList.add("hidden");
   grid.innerHTML = list.map((deal) => {
-    const discount = Math.max(0, Math.round((1 - deal.new_price / deal.old_price) * 100));
+    const discount = deal.old_price > deal.new_price
+      ? Math.round((1 - deal.new_price / deal.old_price) * 100)
+      : 0;
+    const savedEur = Math.max(0, Number(deal.old_price) - Number(deal.new_price));
+    const isFav = state.favorites.includes(deal.id);
     const studioName = escapeHtml(deal.studios?.studio_name || "Partner-Studio");
     const studioCity = escapeHtml(deal.studios?.city || "");
-    const studioAddress = escapeHtml(deal.studios?.address || "");
 
     return `
       <article class="deal-card">
-        <div>
-          <div class="deal-top">
+        <div class="deal-banner ${categoryCssClass(deal.category)}">
+          <div class="banner-badges">
             <span class="badge-cat">${escapeHtml(deal.category)}</span>
-            ${deal.is_last_minute || discount > 0 ? `<span class="badge-discount">-${discount}% LAST CALL</span>` : ""}
+            ${discount > 0 ? `<span class="badge-discount">-${discount}% LAST CALL</span>` : ""}
+            ${deal.isDemo ? `<span class="badge-demo">Vorschau</span>` : ""}
           </div>
-          <h3>${escapeHtml(deal.title)}</h3>
-          <div class="deal-studio">${studioName} · ${studioCity}${studioAddress ? `, ${studioAddress}` : ""}</div>
-          ${deal.description ? `<p class="deal-desc">${escapeHtml(deal.description)}</p>` : ""}
+          <button
+            type="button"
+            class="fav-card-btn ${isFav ? "saved" : ""}"
+            title="Merken"
+            onclick="LC.toggleFavorite('${deal.id}')"
+          >${isFav ? "♥" : "♡"}</button>
         </div>
 
-        <div class="deal-slot">
-          <span>${formatDateTime(deal.appointment_time)}</span>
-          <small>${Number(deal.duration_min || 60)} Min.</small>
+        <div class="deal-body">
+          <h3>${escapeHtml(deal.title)}</h3>
+          <div class="deal-studio-line">
+            <span>📍 ${studioName}${studioCity ? ` · ${studioCity}` : ""}</span>
+            <span>· ⏱ ${Number(deal.duration_min || 60)} Min.</span>
+          </div>
+          ${deal.description ? `<p class="deal-desc">${escapeHtml(deal.description)}</p>` : ""}
+
+          <div class="deal-time-box">
+            <span class="deal-time-main">${formatDateTime(deal.appointment_time)}</span>
+            <span class="deal-countdown">${formatCountdown(deal.appointment_time)}</span>
+          </div>
         </div>
 
         <div class="deal-footer">
-          <div>
-            ${Number(deal.old_price) > Number(deal.new_price) ? `<span class="price-old">${formatEuro(deal.old_price)}</span>` : ""}
-            <span class="price-new">${formatEuro(deal.new_price)}</span>
+          <div class="price-block">
+            <div class="price-top">
+              ${Number(deal.old_price) > Number(deal.new_price) ? `<span class="price-old">${formatEuro(deal.old_price)}</span>` : ""}
+              <span class="price-new">${formatEuro(deal.new_price)}</span>
+            </div>
+            ${savedEur > 0 ? `<span class="price-save">Du sparst ${formatEuro(savedEur)}</span>` : ""}
           </div>
-          <button type="button" class="btn btn-primary btn-sm" onclick="LC.openBookingModal('${deal.id}')">Buchen</button>
+
+          <div class="card-cta-group">
+            <button type="button" class="btn btn-outline btn-sm" onclick="LC.openDetailModal('${deal.id}')">Details</button>
+            <button type="button" class="btn btn-primary btn-sm" onclick="LC.openBookingModal('${deal.id}')">Buchen</button>
+          </div>
         </div>
       </article>
     `;
   }).join("");
 }
 
-/* --- Buchung durchführen --- */
+function updateFavoritesBadge() {
+  document.getElementById("favCountBadge").textContent = state.favorites.length;
+  document.getElementById("onlyFavBtn").classList.toggle("active", state.onlyFavorites);
+}
+
+/* --- Buchungen durchführen & anzeigen --- */
 async function handleBookingSubmit(e) {
   e.preventDefault();
   if (!state.selectedDeal) return;
 
-  if (!isConfigured) {
-    state.deals = state.deals.filter((d) => d.id !== state.selectedDeal.id);
+  // Falls Beispiel-Termin gebucht wird (lokaler Test)
+  if (state.selectedDeal.isDemo) {
+    state.showcaseDeals = state.showcaseDeals.filter((d) => d.id !== state.selectedDeal.id);
     LC.closeModals();
     renderDeals();
     updateHeroStats();
-    showToast("Demo-Buchung erfolgreich! Mit Supabase wird sie echt gespeichert.", "success");
+    showToast("Vorschau-Termin erfolgreich probeweise gebucht! Registriere ein Studio für echte Live-Buchungen.", "success");
     return;
   }
 
@@ -455,17 +699,15 @@ async function handleBookingSubmit(e) {
   }
 
   LC.closeModals();
-  showToast("Termin verbindlich gebucht! Du findest ihn unter „Meine Buchungen“.", "success");
+  showToast("Termin verbindlich reserviert! Alle Details findest du unter „Meine Buchungen“.", "success");
   await LC.refreshAll();
 }
 
-/* --- Kunden-Buchungen --- */
 async function loadCustomerBookings() {
-  if (!db || !state.user) return;
-
+  if (!state.user) return;
   const { data } = await db
     .from("bookings")
-    .select("*, deals(title, appointment_time, category), studios(studio_name, city, address)")
+    .select("*, deals(title, appointment_time, duration_min, category), studios(studio_name, city, address, phone)")
     .eq("customer_id", state.user.id)
     .order("created_at", { ascending: false });
 
@@ -476,19 +718,23 @@ async function loadCustomerBookings() {
 function renderCustomerBookings() {
   const list = document.getElementById("customerBookingsList");
   if (state.customerBookings.length === 0) {
-    list.innerHTML = `<div class="empty-state"><p>Du hast noch keine Beauty-Termine gebucht.</p></div>`;
+    list.innerHTML = `<div class="empty-state"><p>Du hast noch keine Beauty-Termine gebucht. Stöbere oben durch die freien Slots!</p></div>`;
     return;
   }
 
   list.innerHTML = state.customerBookings.map((b) => `
     <div class="list-row">
       <div class="list-row-info">
-        <strong>${escapeHtml(b.deals?.title || "Beauty-Termin")} (${formatEuro(b.price_eur)})</strong>
-        <span>${escapeHtml(b.studios?.studio_name || "")} · ${escapeHtml(b.studios?.address || "")}, ${escapeHtml(b.studios?.city || "")}</span>
-        <span>Termin: ${b.deals?.appointment_time ? formatDateTime(b.deals.appointment_time) : "-"} · Bezahlung vor Ort</span>
+        <strong>
+          ${escapeHtml(b.deals?.title || "Beauty-Termin")} · ${formatEuro(b.price_eur)}
+          <span class="booking-code">${shortBookingCode(b.id)}</span>
+        </strong>
+        <span>📍 ${escapeHtml(b.studios?.studio_name || "")} · ${escapeHtml(b.studios?.address || "")}, ${escapeHtml(b.studios?.city || "")}</span>
+        <span>🗓 ${b.deals?.appointment_time ? formatDateTime(b.deals.appointment_time) : "-"} · Bezahlung vor Ort im Studio</span>
       </div>
       <div class="list-row-actions">
         <span class="status-badge status-${escapeHtml(b.status)}">${escapeHtml(b.status)}</span>
+        ${b.deals?.appointment_time ? `<button type="button" class="btn btn-outline btn-sm" onclick="LC.downloadCalendarIcs('${b.id}')">📅 Kalender</button>` : ""}
         ${b.status === "gebucht" ? `<button type="button" class="btn btn-danger btn-sm" onclick="LC.cancelBooking('${b.id}')">Stornieren</button>` : ""}
       </div>
     </div>
@@ -497,7 +743,7 @@ function renderCustomerBookings() {
 
 /* --- Studio-Portal --- */
 async function loadStudioData() {
-  if (!db || !state.user) return;
+  if (!state.user) return;
 
   const { data: studio } = await db
     .from("studios")
@@ -507,20 +753,21 @@ async function loadStudioData() {
 
   state.studio = studio || null;
   const alertEl = document.getElementById("studioMissingProfileAlert");
-  const dealForm = document.getElementById("createDealForm");
+  const submitBtn = document.getElementById("dealSubmitBtn");
 
   if (!state.studio) {
     alertEl.classList.remove("hidden");
-    dealForm.querySelector('button[type="submit"]').disabled = true;
-    document.getElementById("studioDealsList").innerHTML = "";
-    document.getElementById("studioBookingsList").innerHTML = "";
+    submitBtn.disabled = true;
+    state.studioDeals = [];
+    state.studioBookings = [];
+    renderStudioDashboard();
+    renderStudioProfilePreview();
     return;
   }
 
   alertEl.classList.add("hidden");
-  dealForm.querySelector('button[type="submit"]').disabled = false;
+  submitBtn.disabled = false;
 
-  // Profilformular befüllen
   document.getElementById("profStudioName").value = state.studio.studio_name || "";
   document.getElementById("profCategory").value = state.studio.category || "Nägel";
   document.getElementById("profCity").value = state.studio.city || "";
@@ -528,26 +775,47 @@ async function loadStudioData() {
   document.getElementById("profPhone").value = state.studio.phone || "";
   document.getElementById("profInstagram").value = state.studio.instagram || "";
   document.getElementById("profDesc").value = state.studio.description || "";
+  renderStudioProfilePreview();
 
-  // Eigene Termine laden
   const { data: studioDeals } = await db
     .from("deals")
     .select("*")
     .eq("studio_id", state.studio.id)
     .order("appointment_time", { ascending: true });
 
-  // Eingehende Buchungen laden
   const { data: studioBookings } = await db
     .from("bookings")
     .select("*, deals(title, appointment_time)")
     .eq("studio_id", state.studio.id)
     .order("created_at", { ascending: false });
 
+  state.studioDeals = studioDeals || [];
   state.studioBookings = studioBookings || [];
-  renderStudioDashboard(studioDeals || [], state.studioBookings);
+  renderStudioDashboard();
 }
 
-function renderStudioDashboard(deals, bookings) {
+function renderStudioProfilePreview() {
+  const box = document.getElementById("studioPreviewBox");
+  if (!box) return;
+  const name = escapeHtml(document.getElementById("profStudioName").value.trim() || "Dein Studio-Name");
+  const cat = escapeHtml(document.getElementById("profCategory").value || "Nägel");
+  const city = escapeHtml(document.getElementById("profCity").value.trim() || "Stadt / Bezirk");
+  const address = escapeHtml(document.getElementById("profAddress").value.trim() || "Straße & Nummer");
+  const ig = escapeHtml(document.getElementById("profInstagram").value.trim());
+  const desc = escapeHtml(document.getElementById("profDesc").value.trim() || "Hier erscheint deine Studio-Beschreibung für Kunden.");
+
+  box.innerHTML = `
+    <span class="badge-cat" style="background:var(--rose-100);color:var(--bordeaux-700);">${cat}</span>
+    <h4 class="preview-title">${name}</h4>
+    <div class="preview-meta">📍 ${address}, ${city}${ig ? ` · ${ig}` : ""}</div>
+    <p style="font-size:0.88rem;color:var(--muted);">${desc}</p>
+  `;
+}
+
+function renderStudioDashboard() {
+  const deals = state.studioDeals;
+  const bookings = state.studioBookings;
+
   const openDeals = deals.filter((d) => d.status === "frei").length;
   const activeBookings = bookings.filter((b) => b.status === "gebucht").length;
   const doneBookings = bookings.filter((b) => b.status === "erledigt");
@@ -561,16 +829,20 @@ function renderStudioDashboard(deals, bookings) {
 
   const dealsList = document.getElementById("studioDealsList");
   dealsList.innerHTML = deals.length === 0
-    ? `<div class="empty-state"><p>Noch keine Termine angelegt.</p></div>`
+    ? `<div class="empty-state"><p>Noch keine Termine angelegt. Nutze oben eine Schnellvorlage oder lade 3 Beispiel-Termine in deine Datenbank.</p></div>`
     : deals.map((d) => `
       <div class="list-row">
         <div class="list-row-info">
-          <strong>${escapeHtml(d.title)} (${formatEuro(d.new_price)})</strong>
-          <span>${escapeHtml(d.category)} · ${formatDateTime(d.appointment_time)} · ${d.is_last_minute ? "Last-Minute (10,1 %)" : "Standard / Neukunde"}</span>
+          <strong>${escapeHtml(d.title)} · ${formatEuro(d.new_price)} <small style="text-decoration:line-through;color:var(--muted);font-weight:500;">${formatEuro(d.old_price)}</small></strong>
+          <span>${escapeHtml(d.category)} · ${formatDateTime(d.appointment_time)} · ${Number(d.duration_min || 60)} Min. · ${d.is_last_minute ? "Last-Minute (10,1 %)" : "Standard / Neukunde"}</span>
         </div>
         <div class="list-row-actions">
           <span class="status-badge status-${escapeHtml(d.status)}">${escapeHtml(d.status)}</span>
-          ${d.status === "frei" ? `<button type="button" class="btn btn-danger btn-sm" onclick="LC.deleteDeal('${d.id}')">Löschen</button>` : ""}
+          ${d.status === "frei" ? `
+            <button type="button" class="btn btn-outline btn-sm" onclick="LC.editDeal('${d.id}')">Bearbeiten</button>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="LC.duplicateDeal('${d.id}')">Kopieren</button>
+            <button type="button" class="btn btn-danger btn-sm" onclick="LC.deleteDeal('${d.id}')">Löschen</button>
+          ` : ""}
         </div>
       </div>
     `).join("");
@@ -581,7 +853,10 @@ function renderStudioDashboard(deals, bookings) {
     : bookings.map((b) => `
       <div class="list-row">
         <div class="list-row-info">
-          <strong>${escapeHtml(b.deals?.title || "Termin")} – ${escapeHtml(b.customer_name)}</strong>
+          <strong>
+            ${escapeHtml(b.deals?.title || "Termin")} – ${escapeHtml(b.customer_name)}
+            <span class="booking-code">${shortBookingCode(b.id)}</span>
+          </strong>
           <span>Kontakt: ${escapeHtml(b.customer_phone)} · ${escapeHtml(b.customer_email)}</span>
           <span>Preis: ${formatEuro(b.price_eur)} · Provision (${b.commission_rate}% ${escapeHtml(b.booking_type)}): <strong>${formatEuro(b.commission_eur)}</strong></span>
         </div>
@@ -598,7 +873,7 @@ function renderStudioDashboard(deals, bookings) {
 
 async function handleSaveStudioProfile(e) {
   e.preventDefault();
-  if (!db || !state.user) return;
+  if (!state.user) return;
 
   const payload = {
     owner_id: state.user.id,
@@ -620,14 +895,18 @@ async function handleSaveStudioProfile(e) {
     return;
   }
 
-  showToast("Studio-Profil gespeichert!", "success");
+  showToast("Studio-Profil gespeichert! Du kannst jetzt Termine veröffentlichen.", "success");
   await LC.refreshAll();
 }
 
-async function handleCreateDeal(e) {
+async function handleSaveDeal(e) {
   e.preventDefault();
-  if (!db || !state.studio) return;
+  if (!state.studio) {
+    showToast("Bitte zuerst dein Studio-Profil ausfüllen.", "error");
+    return;
+  }
 
+  const editId = document.getElementById("dealEditId").value;
   const payload = {
     studio_id: state.studio.id,
     owner_id: state.user.id,
@@ -639,24 +918,261 @@ async function handleCreateDeal(e) {
     old_price: Number(document.getElementById("dealOldPrice").value),
     new_price: Number(document.getElementById("dealNewPrice").value),
     is_last_minute: document.getElementById("dealLastMinute").checked,
-    status: "frei",
   };
 
-  const { error } = await db.from("deals").insert(payload);
+  let error = null;
+  if (editId) {
+    ({ error } = await db.from("deals").update(payload).eq("id", editId));
+  } else {
+    ({ error } = await db.from("deals").insert({ ...payload, status: "frei" }));
+  }
+
   if (error) {
-    showToast("Termin konnte nicht angelegt werden: " + error.message, "error");
+    showToast("Termin konnte nicht gespeichert werden: " + error.message, "error");
     return;
   }
 
-  e.target.reset();
-  showToast("Termin ist jetzt live sichtbar!", "success");
+  LC.cancelEditDeal();
+  showToast(editId ? "Termin aktualisiert!" : "Termin ist jetzt live sichtbar!", "success");
   await LC.refreshAll();
 }
 
-/* --- Öffentliche Methoden für Buttons (window.LC) --- */
+/* --- Öffentliche Aktionen (window.LC) --- */
 window.LC = {
-  hideBanner() {
-    document.getElementById("setupBanner").classList.add("hidden");
+  quickSelectCategory(cat) {
+    state.activeFilter = cat;
+    state.onlyFavorites = false;
+    updateFavoritesBadge();
+    document.querySelectorAll(".filter-pill").forEach((b) => {
+      b.classList.toggle("active", b.dataset.filter === cat);
+    });
+    renderDeals();
+    document.getElementById("termine").scrollIntoView({ behavior: "smooth" });
+  },
+
+  resetFilters() {
+    state.activeFilter = "Alle";
+    state.searchQuery = "";
+    state.timeFilter = "all";
+    state.maxPrice = 150;
+    state.onlyFavorites = false;
+
+    document.getElementById("searchInput").value = "";
+    document.getElementById("timeFilterSelect").value = "all";
+    document.getElementById("priceRange").value = 150;
+    document.getElementById("priceRangeLabel").textContent = "150 €";
+    document.querySelectorAll(".filter-pill").forEach((b) => {
+      b.classList.toggle("active", b.dataset.filter === "Alle");
+    });
+
+    updateFavoritesBadge();
+    renderDeals();
+  },
+
+  toggleFavorite(dealId) {
+    if (state.favorites.includes(dealId)) {
+      state.favorites = state.favorites.filter((id) => id !== dealId);
+      showToast("Von der Merkliste entfernt.", "info");
+    } else {
+      state.favorites.push(dealId);
+      showToast("Termin auf deiner Merkliste gespeichert ♥", "success");
+    }
+    localStorage.setItem(FAVORITES_KEY, JSON.stringify(state.favorites));
+    updateFavoritesBadge();
+    renderDeals();
+  },
+
+  toggleFavoritesFilter() {
+    state.onlyFavorites = !state.onlyFavorites;
+    updateFavoritesBadge();
+    renderDeals();
+    document.getElementById("termine").scrollIntoView({ behavior: "smooth" });
+  },
+
+  toggleShowcaseMode() {
+    state.showShowcaseOverlay = !state.showShowcaseOverlay;
+    const toggleBtn = document.getElementById("toggleShowcaseBtn");
+    toggleBtn.textContent = state.showShowcaseOverlay ? "Beispiele ausblenden" : "Beispiele mit anzeigen";
+    renderDeals();
+    updateHeroStats();
+  },
+
+  switchStudioTab(target) {
+    document.querySelectorAll("[data-studio-tab]").forEach((b) => {
+      b.classList.toggle("active", b.dataset.studioTab === target);
+    });
+    document.getElementById("studioTabDeals").classList.toggle("hidden", target !== "deals");
+    document.getElementById("studioTabBookings").classList.toggle("hidden", target !== "bookings");
+    document.getElementById("studioTabProfile").classList.toggle("hidden", target !== "profile");
+  },
+
+  applyDealTemplate(type) {
+    const presets = {
+      nails: { cat: "Nägel", title: "Gel-Nägel Auffüllen inkl. Farbe", dur: 60, oldP: 59, newP: 39, desc: "Kurzfristig abgesagter Termin, freie Farbwahl inklusive." },
+      lashes: { cat: "Wimpern", title: "Lash Lifting + Färben + Keratin", dur: 50, oldP: 68, newP: 45, desc: "Natürlicher Schwung für bis zu 8 Wochen." },
+      skin: { cat: "Hautpflege", title: "Hydra-Glow Gesichtsbehandlung", dur: 75, oldP: 95, newP: 69, desc: "Tiefenreinigung, sanftes Peeling & Hyaluron-Pflege." },
+      brows: { cat: "Beauty", title: "Brow Lifting + Formen & Färben", dur: 40, oldP: 48, newP: 32, desc: "Definierte, gepflegte Augenbrauen in 40 Minuten." },
+    };
+    const p = presets[type];
+    if (!p) return;
+    document.getElementById("dealCategory").value = p.cat;
+    document.getElementById("dealTitle").value = p.title;
+    document.getElementById("dealDuration").value = p.dur;
+    document.getElementById("dealOldPrice").value = p.oldP;
+    document.getElementById("dealNewPrice").value = p.newP;
+    document.getElementById("dealDesc").value = p.desc;
+    document.getElementById("dealTime").value = toDatetimeLocalValue(futureIso(3));
+    document.getElementById("dealLastMinute").checked = true;
+    showToast("Vorlage übernommen – prüfe Uhrzeit und klicke auf Veröffentlichen.", "info");
+  },
+
+  async seedDemoDealsToSupabase() {
+    if (!state.studio) {
+      showToast("Bitte lege zuerst dein Studio-Profil an.", "error");
+      return;
+    }
+
+    const demoRows = [
+      {
+        studio_id: state.studio.id,
+        owner_id: state.user.id,
+        category: "Nägel",
+        title: "Gel-Nägel Refill inkl. Shellac",
+        description: "Kurzfristig frei gewordener Nachmittagstermin.",
+        appointment_time: futureIso(4),
+        duration_min: 60,
+        old_price: 59,
+        new_price: 39,
+        is_last_minute: true,
+        status: "frei",
+      },
+      {
+        studio_id: state.studio.id,
+        owner_id: state.user.id,
+        category: "Wimpern",
+        title: "Lash Lifting + Färben",
+        description: "Inklusive pflegendem Keratin-Boost.",
+        appointment_time: futureIso(24),
+        duration_min: 50,
+        old_price: 65,
+        new_price: 45,
+        is_last_minute: true,
+        status: "frei",
+      },
+      {
+        studio_id: state.studio.id,
+        owner_id: state.user.id,
+        category: "Hautpflege",
+        title: "Hydra-Glow Express-Behandlung",
+        description: "Frischekick & Tiefenreinigung für strahlende Haut.",
+        appointment_time: futureIso(29),
+        duration_min: 60,
+        old_price: 89,
+        new_price: 64,
+        is_last_minute: false,
+        status: "frei",
+      },
+    ];
+
+    const { error } = await db.from("deals").insert(demoRows);
+    if (error) {
+      showToast("Fehler beim Einfügen: " + error.message, "error");
+      return;
+    }
+
+    showToast("3 echte Termine wurden in deiner Datenbank angelegt!", "success");
+    await LC.refreshAll();
+  },
+
+  editDeal(dealId) {
+    const deal = state.studioDeals.find((d) => d.id === dealId);
+    if (!deal) return;
+
+    document.getElementById("dealEditId").value = deal.id;
+    document.getElementById("dealCategory").value = deal.category;
+    document.getElementById("dealTitle").value = deal.title;
+    document.getElementById("dealTime").value = toDatetimeLocalValue(deal.appointment_time);
+    document.getElementById("dealDuration").value = deal.duration_min || 60;
+    document.getElementById("dealOldPrice").value = deal.old_price;
+    document.getElementById("dealNewPrice").value = deal.new_price;
+    document.getElementById("dealDesc").value = deal.description || "";
+    document.getElementById("dealLastMinute").checked = Boolean(deal.is_last_minute);
+
+    document.getElementById("dealFormTitle").textContent = "Termin bearbeiten";
+    document.getElementById("dealSubmitBtn").textContent = "Änderungen speichern";
+    document.getElementById("cancelEditDealBtn").classList.remove("hidden");
+    document.getElementById("createDealForm").scrollIntoView({ behavior: "smooth" });
+  },
+
+  cancelEditDeal() {
+    document.getElementById("createDealForm").reset();
+    document.getElementById("dealEditId").value = "";
+    document.getElementById("dealTime").value = toDatetimeLocalValue(futureIso(3));
+    document.getElementById("dealFormTitle").textContent = "Neuen Termin oder Last-Minute-Deal veröffentlichen";
+    document.getElementById("dealSubmitBtn").textContent = "Termin sofort live schalten";
+    document.getElementById("cancelEditDealBtn").classList.add("hidden");
+  },
+
+  async duplicateDeal(dealId) {
+    const deal = state.studioDeals.find((d) => d.id === dealId);
+    if (!deal || !state.studio) return;
+
+    const nextDayIso = new Date(new Date(deal.appointment_time).getTime() + 86400000).toISOString();
+    const { error } = await db.from("deals").insert({
+      studio_id: state.studio.id,
+      owner_id: state.user.id,
+      category: deal.category,
+      title: deal.title,
+      description: deal.description,
+      appointment_time: nextDayIso,
+      duration_min: deal.duration_min,
+      old_price: deal.old_price,
+      new_price: deal.new_price,
+      is_last_minute: deal.is_last_minute,
+      status: "frei",
+    });
+
+    if (error) {
+      showToast("Kopieren fehlgeschlagen: " + error.message, "error");
+      return;
+    }
+
+    showToast("Termin für den nächsten Tag kopiert!", "success");
+    await LC.refreshAll();
+  },
+
+  openDetailModal(dealId) {
+    const deal = getActiveDealSource().find((d) => d.id === dealId);
+    if (!deal) return;
+
+    const discount = deal.old_price > deal.new_price
+      ? Math.round((1 - deal.new_price / deal.old_price) * 100)
+      : 0;
+    const s = deal.studios || {};
+
+    document.getElementById("detailBody").innerHTML = `
+      <span class="eyebrow">${escapeHtml(deal.category)}${discount > 0 ? ` · -${discount}% LAST CALL` : ""}</span>
+      <h3 style="color:var(--bordeaux-900);font-size:1.45rem;margin-bottom:6px;">${escapeHtml(deal.title)}</h3>
+      <p style="color:var(--muted);font-size:0.93rem;">${escapeHtml(deal.description || "Direkt buchbarer Beauty-Termin über LAST CALL.")}</p>
+
+      <div class="detail-grid">
+        <div class="detail-item"><small>Datum &amp; Uhrzeit</small><strong>${formatDateTime(deal.appointment_time)}</strong></div>
+        <div class="detail-item"><small>Dauer</small><strong>${Number(deal.duration_min || 60)} Minuten</strong></div>
+        <div class="detail-item"><small>Studio</small><strong>${escapeHtml(s.studio_name || "Partner-Studio")}</strong></div>
+        <div class="detail-item"><small>Adresse</small><strong>${escapeHtml(s.address || "-")}, ${escapeHtml(s.city || "")}</strong></div>
+        <div class="detail-item"><small>Preis (vor Ort zahlen)</small><strong>${formatEuro(deal.new_price)}${deal.old_price > deal.new_price ? ` (statt ${formatEuro(deal.old_price)})` : ""}</strong></div>
+        <div class="detail-item"><small>Instagram / Kontakt</small><strong>${escapeHtml(s.instagram || s.phone || "Nach Buchung sichtbar")}</strong></div>
+      </div>
+
+      ${s.description ? `<p style="font-size:0.88rem;color:var(--muted);margin-bottom:10px;"><strong>Über das Studio:</strong> ${escapeHtml(s.description)}</p>` : ""}
+
+      <div class="modal-actions">
+        <button type="button" class="btn btn-outline" onclick="LC.closeModals()">Schließen</button>
+        <button type="button" class="btn btn-primary" onclick="LC.closeModals(); LC.openBookingModal('${deal.id}')">Diesen Termin buchen</button>
+      </div>
+    `;
+
+    document.getElementById("detailModal").classList.add("open");
   },
 
   openAuthModal(tab = "login", preselectRole = null) {
@@ -677,20 +1193,20 @@ window.LC = {
   },
 
   openBookingModal(dealId) {
-    const deal = state.deals.find((d) => d.id === dealId);
+    const deal = getActiveDealSource().find((d) => d.id === dealId);
     if (!deal) return;
 
-    if (isConfigured && !state.user) {
-      showToast("Bitte logge dich zuerst ein oder erstelle einen kostenlosen Account.", "info");
+    if (!deal.isDemo && !state.user) {
+      showToast("Bitte erstelle zuerst einen kostenlosen Account oder logge dich ein.", "info");
       LC.openAuthModal("register", "customer");
       return;
     }
 
     state.selectedDeal = deal;
     document.getElementById("bookingSummary").innerHTML = `
-      <strong>${escapeHtml(deal.title)}</strong><br />
-      ${escapeHtml(deal.studios?.studio_name || "")} (${escapeHtml(deal.studios?.city || "")})<br />
-      ${formatDateTime(deal.appointment_time)} · <strong>${formatEuro(deal.new_price)}</strong> (Bezahlung vor Ort)
+      <strong>${escapeHtml(deal.title)}</strong>${deal.isDemo ? ` <span class="badge-demo">Vorschau-Test</span>` : ""}<br />
+      ${escapeHtml(deal.studios?.studio_name || "")} · ${escapeHtml(deal.studios?.address || "")}, ${escapeHtml(deal.studios?.city || "")}<br />
+      ${formatDateTime(deal.appointment_time)} (${Number(deal.duration_min || 60)} Min.) · <strong>${formatEuro(deal.new_price)}</strong> vor Ort
     `;
 
     if (state.profile) {
@@ -707,24 +1223,23 @@ window.LC = {
   },
 
   async logout() {
-    if (!db) return;
     await db.auth.signOut();
-    showToast("Du wurdest ausgeloggt.", "info");
+    showToast("Erfolgreich ausgeloggt.", "info");
   },
 
   async cancelBooking(bookingId) {
-    if (!db || !confirm("Diesen Termin wirklich stornieren?")) return;
+    if (!confirm("Diesen Termin wirklich stornieren?")) return;
     const { error } = await db.rpc("cancel_booking", { p_booking_id: bookingId });
     if (error) {
       showToast("Stornierung fehlgeschlagen: " + error.message, "error");
       return;
     }
-    showToast("Buchung storniert – der Termin ist wieder frei.", "success");
+    showToast("Termin storniert – der Platz ist wieder freigegeben.", "success");
     await LC.refreshAll();
   },
 
   async deleteDeal(dealId) {
-    if (!db || !confirm("Diesen freien Termin wirklich löschen?")) return;
+    if (!confirm("Diesen freien Termin endgültig löschen?")) return;
     const { error } = await db.from("deals").delete().eq("id", dealId);
     if (error) {
       showToast("Löschen fehlgeschlagen: " + error.message, "error");
@@ -735,18 +1250,84 @@ window.LC = {
   },
 
   async setBookingStatus(bookingId, status) {
-    if (!db) return;
     const { error } = await db.from("bookings").update({ status }).eq("id", bookingId);
     if (error) {
       showToast("Status konnte nicht geändert werden: " + error.message, "error");
       return;
     }
-    showToast(`Status auf „${status}“ aktualisiert.`, "success");
+    showToast(`Buchung auf „${status}“ gesetzt.`, "success");
     await LC.refreshAll();
   },
 
+  downloadCalendarIcs(bookingId) {
+    const b = state.customerBookings.find((item) => item.id === bookingId);
+    if (!b || !b.deals?.appointment_time) return;
+
+    const start = new Date(b.deals.appointment_time);
+    const end = new Date(start.getTime() + Number(b.deals.duration_min || 60) * 60000);
+    const toIcsDate = (d) => d.toISOString().replace(/[-:]/g, "").split(".")[0] + "Z";
+
+    const ics = [
+      "BEGIN:VCALENDAR",
+      "VERSION:2.0",
+      "PRODID:-//LAST CALL//Beauty Booking//DE",
+      "BEGIN:VEVENT",
+      `UID:${b.id}@lastcall`,
+      `DTSTAMP:${toIcsDate(new Date())}`,
+      `DTSTART:${toIcsDate(start)}`,
+      `DTEND:${toIcsDate(end)}`,
+      `SUMMARY:LAST CALL – ${b.deals.title}`,
+      `LOCATION:${b.studios?.studio_name || ""}, ${b.studios?.address || ""}, ${b.studios?.city || ""}`,
+      `DESCRIPTION:Buchungscode ${shortBookingCode(b.id)} | Preis vor Ort: ${formatEuro(b.price_eur)}`,
+      "END:VEVENT",
+      "END:VCALENDAR",
+    ].join("\r\n");
+
+    const blob = new Blob([ics], { type: "text/calendar;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `LASTCALL-${shortBookingCode(b.id)}.ics`;
+    a.click();
+    URL.revokeObjectURL(url);
+  },
+
+  exportStudioBookingsCsv() {
+    if (state.studioBookings.length === 0) {
+      showToast("Noch keine Buchungen für den Export vorhanden.", "info");
+      return;
+    }
+
+    const header = ["Buchungscode", "Datum", "Behandlung", "Kunde", "E-Mail", "Telefon", "Typ", "Satz (%)", "Preis (EUR)", "Provision (EUR)", "Status"];
+    const rows = state.studioBookings.map((b) => [
+      shortBookingCode(b.id),
+      b.deals?.appointment_time ? formatDateTime(b.deals.appointment_time) : "",
+      b.deals?.title || "",
+      b.customer_name,
+      b.customer_email,
+      b.customer_phone,
+      b.booking_type,
+      b.commission_rate,
+      b.price_eur,
+      b.commission_eur,
+      b.status,
+    ]);
+
+    const csv = [header, ...rows]
+      .map((row) => row.map((cell) => `"${String(cell ?? "").replace(/"/g, '""')}"`).join(";"))
+      .join("\r\n");
+
+    const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `LASTCALL-Abrechnung-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast("CSV-Abrechnung heruntergeladen!", "success");
+  },
+
   async refreshAll() {
-    if (!db) return;
     await loadPublicDeals();
     if (state.user) {
       await loadCustomerBookings();
@@ -763,20 +1344,20 @@ window.LC = {
     if (type === "impressum") {
       title.textContent = "Impressum (Vorlage – vor Go-Live ausfüllen)";
       content.innerHTML = `
-        <p><strong>LAST CALL</strong> – Online-Vermittlungsplattform für Beauty-Termine</p>
-        <p>Firmenwortlaut / Inhaber, Anschrift, E-Mail, Telefonnummer, UID-Nummer (falls vorhanden), Gewerbebehörde &amp; WKO-Mitgliedschaft gemäß ECG/UGB hier vor dem öffentlichen Start eintragen.</p>
+        <p><strong>LAST CALL</strong> – Online-Buchungsplattform für Beauty-Dienstleistungen</p>
+        <p>Bitte ergänze vor dem öffentlichen Start deinen Firmennamen / Inhaber, Anschrift, Kontakt-E-Mail, Telefonnummer, Gewerbebehörde und WKO-Mitgliedschaft gemäß österreichischem ECG/UGB.</p>
       `;
     } else if (type === "datenschutz") {
       title.textContent = "Datenschutzerklärung (DSGVO)";
       content.innerHTML = `
-        <p>Wir verarbeiten personenbezogene Daten (Name, E-Mail-Adresse, Telefonnummer sowie Buchungsdaten) ausschließlich zur Kontoverwaltung und Vermittlung der gewählten Beauty-Termine an das jeweilige Partner-Studio (Art. 6 Abs. 1 lit. b DSGVO).</p>
-        <p>Hosting erfolgt über Netlify, die Datenbank über Supabase (Region EU-Frankfurt). Du hast jederzeit das Recht auf Auskunft, Berichtigung und Löschung deiner Daten.</p>
+        <p>Wir verarbeiten personenbezogene Daten (Name, E-Mail-Adresse, Telefonnummer sowie Buchungsdetails) ausschließlich zur Kontoverwaltung und Vermittlung der gebuchten Beauty-Termine an das jeweilige Partner-Studio (Art. 6 Abs. 1 lit. b DSGVO).</p>
+        <p>Die Website wird über Netlify ausgeliefert; die Datenbank läuft auf Supabase in der Region EU-Frankfurt. Du hast jederzeit das Recht auf Auskunft, Berichtigung und Löschung deiner Daten.</p>
       `;
     } else {
-      title.textContent = "AGB &amp; Stornierungsbedingungen";
+      title.textContent = "AGB & Stornierungsbedingungen";
       content.innerHTML = `
-        <p><strong>Vermittlerrolle:</strong> LAST CALL vermittelt freie Beauty-Termine. Der Behandlungsvertrag kommt direkt zwischen dem Kunden und dem jeweiligen Beauty-Studio zustande. Die Bezahlung erfolgt vor Ort im Studio.</p>
-        <p><strong>Widerruf &amp; Storno:</strong> Bitte prüfe die genauen gesetzlichen Rücktritts- und Stornobedingungen für online gebuchte Beauty-Dienstleistungen gemeinsam mit der WKO vor dem regulären Betriebsstart.</p>
+        <p><strong>Vermittlung:</strong> LAST CALL vermittelt freie und vergünstigte Beauty-Termine zwischen Kunden und teilnehmenden Partner-Studios. Der Behandlungsvertrag kommt direkt mit dem jeweiligen Studio zustande; die Bezahlung erfolgt vor Ort.</p>
+        <p><strong>Storno &amp; Rücktrittsrecht:</strong> Bitte lass die genauen Rücktritts- und Stornierungsregeln für online gebuchte Beauty-Dienstleistungen vor dem regulären Start kurz mit der WKO bzw. rechtlich abklären.</p>
       `;
     }
 
