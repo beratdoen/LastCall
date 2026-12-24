@@ -1,30 +1,25 @@
 /* ==========================================================================
-   LAST CALL v2.0 – Neon Live-DB, Supabase-Auth, Gemini & Studio-Portal
+   LAST CALL v3.0 – Eigenständige PostgreSQL-Plattform (Netlify & 24/7-Server)
    ========================================================================== */
 
-const SUPABASE_URL = "https://ofpdadjdznnyfynjwkzx.supabase.co";
-const SUPABASE_ANON_KEY = "sb_publishable_2urIsohnljLQdtPHikZqmQ_IkxNvSvu";
+const TOKEN_STORAGE_KEY = "lastcall_token_v3";
+const FAVORITES_KEY = "lastcall_favorites_v3";
 
-const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-
-const FAVORITES_KEY = "lastcall_favorites_v2";
-
-async function apiFetch(path, options = {}) {
-  const headers = { "Content-Type": "application/json", ...(options.headers || {}) };
-
-  if (options.auth !== false) {
-    const { data } = await db.auth.getSession();
-    if (data.session?.access_token) {
-      headers.Authorization = `Bearer ${data.session.access_token}`;
-    }
+function getStoredToken() {
+  try {
+    return localStorage.getItem(TOKEN_STORAGE_KEY) || "";
+  } catch {
+    return "";
   }
+}
 
-  const response = await fetch(`/api/${path}`, { ...options, headers });
-  const result = await response.json().catch(() => ({ error: "Serverantwort ist ungültig." }));
-  if (!response.ok) {
-    throw new Error(result.error || "Die Aktion konnte nicht ausgeführt werden.");
+function setStoredToken(token) {
+  try {
+    if (token) localStorage.setItem(TOKEN_STORAGE_KEY, token);
+    else localStorage.removeItem(TOKEN_STORAGE_KEY);
+  } catch {
+    // ignore storage quota errors
   }
-  return result;
 }
 
 function loadSavedFavorites() {
@@ -35,18 +30,49 @@ function loadSavedFavorites() {
   }
 }
 
+function saveLocalFavorites(list) {
+  try {
+    localStorage.setItem(FAVORITES_KEY, JSON.stringify(list));
+  } catch {
+    // ignore
+  }
+}
+
+async function apiFetch(path, options = {}) {
+  const headers = { "Content-Type": "application/json", ...(options.headers || {}) };
+  const token = getStoredToken();
+  if (options.auth !== false && token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+
+  const response = await fetch(`/api/${path}`, {
+    ...options,
+    headers,
+    credentials: "same-origin",
+  });
+
+  const result = await response.json().catch(() => ({ error: "Serverantwort ist ungültig." }));
+  if (!response.ok) {
+    const err = new Error(result.error || "Die Aktion konnte nicht ausgeführt werden.");
+    err.status = response.status;
+    throw err;
+  }
+  return result;
+}
+
 function futureIso(hoursFromNow) {
   const d = new Date(Date.now() + hoursFromNow * 3600 * 1000);
   d.setMinutes(Math.round(d.getMinutes() / 15) * 15, 0, 0);
   return d.toISOString();
 }
 
-// Realistische Vorschau-Termine (werden angezeigt, solange noch keine echten Termine in Supabase liegen)
+// Realistische Vorschau-Termine, solange die Live-Datenbank noch leer ist
 function buildShowcaseDeals() {
   return [
     {
       id: "demo-1",
       isDemo: true,
+      branch: "Beauty",
       category: "Nägel",
       title: "Gel-Nägel Auffüllen inkl. Shellac & Pflege",
       description: "Kurzfristig abgesagter Nachmittags-Slot. Freie Farbwahl aus über 90 Bordeaux-, Nude- und Trendtönen.",
@@ -62,12 +88,18 @@ function buildShowcaseDeals() {
         address: "Graben 14, Stiege 2",
         phone: "+43 660 112 34 56",
         instagram: "@velvetnails.wien",
+        opening_hours: "Mo–Sa 09:00–19:00",
+        cancellation_hours: 2,
+        is_verified: true,
+        rating_avg: 4.9,
+        rating_count: 28,
         description: "Modernes Nagelstudio im Herzen Wiens mit Fokus auf präzise Russian Manicure und langlebiges Gel.",
       },
     },
     {
       id: "demo-2",
       isDemo: true,
+      branch: "Beauty",
       category: "Wimpern",
       title: "Lash Lifting + Färben + Keratin-Boost",
       description: "Natürlicher Schwung für 6 bis 8 Wochen – perfekt ohne Wimpernzange.",
@@ -83,12 +115,18 @@ function buildShowcaseDeals() {
         address: "Neubaugasse 32",
         phone: "+43 664 556 78 90",
         instagram: "@glowlashes.1070",
+        opening_hours: "Di–Sa 10:00–20:00",
+        cancellation_hours: 3,
+        is_verified: true,
+        rating_avg: 4.8,
+        rating_count: 19,
         description: "Spezialisiert auf sanftes Lash Lifting, Brow Lamination und feine 1:1 Wimpernverlängerung.",
       },
     },
     {
       id: "demo-3",
       isDemo: true,
+      branch: "Beauty",
       category: "Hautpflege",
       title: "Hydra-Glow Tiefenreinigung & Hyaluron-Maske",
       description: "Intensive Ausreinigung, sanftes Enzympeeling und sofortiger Glow-Effekt ohne Rötungen.",
@@ -104,12 +142,18 @@ function buildShowcaseDeals() {
         address: "Hauptplatz 8",
         phone: "+43 676 334 12 09",
         instagram: "@bordeauxskin.at",
+        opening_hours: "Mo–Fr 09:00–18:30",
+        cancellation_hours: 4,
+        is_verified: true,
+        rating_avg: 5.0,
+        rating_count: 14,
         description: "Apparative Kosmetik und individuelle Hautpflege-Konzepte in entspannter Boutique-Atmosphäre.",
       },
     },
     {
       id: "demo-4",
       isDemo: true,
+      branch: "Beauty",
       category: "Beauty",
       title: "Brow Lifting + Formen & Färben",
       description: "Perfekt definierte Augenbrauen in 40 Minuten – inkl. pflegendem Serum.",
@@ -125,12 +169,18 @@ function buildShowcaseDeals() {
         address: "Mariahilfer Straße 61",
         phone: "+43 660 889 45 12",
         instagram: "@studiorose.wien",
+        opening_hours: "Mo–Sa 09:30–19:30",
+        cancellation_hours: 2,
+        is_verified: false,
+        rating_avg: 4.7,
+        rating_count: 9,
         description: "Boutique-Studio für Augenbrauen, Make-up und kleine Beauty-Auszeiten mitten auf der Mahü.",
       },
     },
     {
       id: "demo-5",
       isDemo: true,
+      branch: "Beauty",
       category: "Nägel",
       title: "Spa-Pediküre mit Shellac & Fußmassage",
       description: "Pflegebad, gründliche Hornhautentfernung, Lackierung nach Wunsch und entspannende Massage.",
@@ -146,12 +196,18 @@ function buildShowcaseDeals() {
         address: "Hauptstraße 24",
         phone: "+43 650 741 22 18",
         instagram: "@cherienails.moedling",
+        opening_hours: "Mo–Fr 09:00–18:00",
+        cancellation_hours: 2,
+        is_verified: true,
+        rating_avg: 4.9,
+        rating_count: 11,
         description: "Hygienisches Wohlfühlstudio für Maniküre, Pediküre und Wellness-Behandlungen.",
       },
     },
     {
       id: "demo-6",
       isDemo: true,
+      branch: "Beauty",
       category: "Wimpern",
       title: "Wimpernverlängerung Soft-Volumen (Neuset)",
       description: "Federleichter Volumen-Look, individuell an deine Augenform angepasst.",
@@ -167,6 +223,11 @@ function buildShowcaseDeals() {
         address: "Landstraßer Hauptstraße 48",
         phone: "+43 664 210 98 33",
         instagram: "@maisonbelleza.vienna",
+        opening_hours: "Mo–Sa 08:30–19:00",
+        cancellation_hours: 4,
+        is_verified: true,
+        rating_avg: 4.8,
+        rating_count: 23,
         description: "Zertifizierte Lash-Artists mit Fokus auf schonende Applikation und maximale Haltbarkeit.",
       },
     },
@@ -175,8 +236,9 @@ function buildShowcaseDeals() {
 
 const state = {
   user: null,
-  profile: null,
   studio: null,
+  health: null,
+  isLoadingDeals: true,
   liveDeals: [],
   showcaseDeals: buildShowcaseDeals(),
   showShowcaseOverlay: false,
@@ -184,7 +246,9 @@ const state = {
   customerBookingsError: "",
   studioDeals: [],
   studioBookings: [],
+  studioAnalytics: null,
   studioDataError: "",
+  adminData: null,
   favorites: loadSavedFavorites(),
   onlyFavorites: false,
   activeFilter: "Alle",
@@ -207,13 +271,15 @@ function escapeHtml(val) {
 
 function formatDateTime(iso) {
   const date = new Date(iso);
-  return date.toLocaleString("de-AT", {
-    weekday: "short",
-    day: "2-digit",
-    month: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-  }) + " Uhr";
+  return (
+    date.toLocaleString("de-AT", {
+      weekday: "short",
+      day: "2-digit",
+      month: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+    }) + " Uhr"
+  );
 }
 
 function formatCountdown(iso) {
@@ -232,6 +298,11 @@ function formatEuro(num) {
   return Number(num || 0).toFixed(2).replace(".", ",") + " €";
 }
 
+function formatRating(avg, count) {
+  if (!count || Number(count) <= 0) return "";
+  return `★ ${Number(avg).toFixed(1).replace(".", ",")} (${count})`;
+}
+
 function toDatetimeLocalValue(iso) {
   const d = new Date(iso);
   const pad = (n) => String(n).padStart(2, "0");
@@ -245,8 +316,9 @@ function categoryCssClass(cat) {
   return "cat-beauty";
 }
 
-function shortBookingCode(id) {
-  return "LC-" + String(id || "0000").replace(/-/g, "").slice(0, 6).toUpperCase();
+function displayBookingCode(b) {
+  if (b.booking_code) return b.booking_code;
+  return "LC-" + String(b.id || "0000").replace(/-/g, "").slice(0, 6).toUpperCase();
 }
 
 function showToast(message, type = "info") {
@@ -255,7 +327,7 @@ function showToast(message, type = "info") {
   el.className = `toast ${type}`;
   el.textContent = message;
   container.appendChild(el);
-  setTimeout(() => el.remove(), 4500);
+  setTimeout(() => el.remove(), 4600);
 }
 
 function getActiveDealSource() {
@@ -274,26 +346,73 @@ document.addEventListener("DOMContentLoaded", async () => {
   updateFavoritesBadge();
   updateCommissionCalculator();
 
-  // Standardzeit im Studio-Formular auf +3 Stunden vorbelegen
   const dealTimeInput = document.getElementById("dealTime");
   if (dealTimeInput) {
     dealTimeInput.value = toDatetimeLocalValue(futureIso(3));
   }
 
-  const { data } = await db.auth.getSession();
-  await handleSessionChange(data.session);
+  renderDealSkeletons();
 
-  db.auth.onAuthStateChange(async (_event, session) => {
-    await handleSessionChange(session);
-  });
+  // URL-Parameter prüfen (E-Mail-Bestätigung / Passwort-Reset)
+  await handleUrlAuthTokens();
 
-  await loadPublicDeals();
+  await Promise.all([
+    loadSystemHealth(),
+    restoreSession(),
+    loadPublicDeals(),
+  ]);
 
-  // Live-Countdowns jede Minute aktualisieren
   setInterval(() => {
     renderDeals();
   }, 60000);
 });
+
+async function handleUrlAuthTokens() {
+  const params = new URLSearchParams(window.location.search);
+  const verifyToken = params.get("verify_token");
+  const resetToken = params.get("reset_token");
+
+  if (verifyToken) {
+    try {
+      const res = await apiFetch("auth/verify-email", {
+        auth: false,
+        method: "POST",
+        body: JSON.stringify({ token: verifyToken }),
+      });
+      if (res.data?.token) setStoredToken(res.data.token);
+      showToast("Deine E-Mail-Adresse wurde erfolgreich bestätigt!", "success");
+    } catch (error) {
+      showToast(error.message, "error");
+    }
+    window.history.replaceState({}, document.title, window.location.pathname);
+  }
+
+  if (resetToken) {
+    document.getElementById("resetTokenInput").value = resetToken;
+    LC.openAuthModal("new-password");
+    window.history.replaceState({}, document.title, window.location.pathname);
+  }
+}
+
+async function loadSystemHealth() {
+  const pill = document.getElementById("systemStatusPill");
+  if (!pill) return;
+
+  try {
+    const res = await fetch("/api/health", { cache: "no-store" });
+    const data = await res.json();
+    state.health = data;
+    if (data.ok) {
+      const runtimeLabel = data.runtime === "netlify-functions" ? "Netlify" : "24/7 Server";
+      const driverLabel = data.database?.driver === "neon" ? "Neon PostgreSQL" : "PostgreSQL";
+      pill.innerHTML = `<span class="status-dot dot-live"></span> Live verbunden · ${driverLabel} (${runtimeLabel}, ${data.database?.latencyMs ?? 0} ms)`;
+    } else {
+      pill.innerHTML = `<span class="status-dot dot-demo"></span> Vorschau-Modus · PostgreSQL noch nicht verbunden`;
+    }
+  } catch {
+    pill.innerHTML = `<span class="status-dot dot-demo"></span> Lokale Vorschau · API nicht aktiv`;
+  }
+}
 
 function bindUIEvents() {
   document.getElementById("menuToggle").addEventListener("click", () => {
@@ -378,25 +497,50 @@ function bindUIEvents() {
     btn.addEventListener("click", () => LC.switchStudioTab(btn.dataset.studioTab));
   });
 
-  // Live-Vorschau beim Tippen im Studio-Profil
-  ["profStudioName", "profCategory", "profCity", "profAddress", "profPhone", "profInstagram", "profDesc"].forEach((id) => {
+  document.querySelectorAll("[data-admin-tab]").forEach((btn) => {
+    btn.addEventListener("click", () => LC.switchAdminTab(btn.dataset.adminTab));
+  });
+
+  [
+    "profStudioName",
+    "profBranch",
+    "profCategory",
+    "profPostalCode",
+    "profCity",
+    "profAddress",
+    "profPhone",
+    "profInstagram",
+    "profOpeningHours",
+    "profCancelHours",
+    "profDesc",
+  ].forEach((id) => {
     const el = document.getElementById(id);
     if (el) el.addEventListener("input", renderStudioProfilePreview);
   });
 
-  // Provisions-Rechner
   document.getElementById("calcPrice").addEventListener("input", updateCommissionCalculator);
   document.getElementById("calcType").addEventListener("change", updateCommissionCalculator);
 
-  // Formulare
+  // Sterne-Auswahl im Bewertungs-Modal
+  document.querySelectorAll("#starPicker .star-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const val = Number(btn.dataset.star);
+      document.getElementById("reviewRatingInput").value = String(val);
+      document.querySelectorAll("#starPicker .star-btn").forEach((b) => {
+        b.classList.toggle("active", Number(b.dataset.star) <= val);
+      });
+    });
+  });
+
   document.getElementById("loginForm").addEventListener("submit", handleLogin);
   document.getElementById("registerForm").addEventListener("submit", handleRegister);
   document.getElementById("resetForm").addEventListener("submit", handlePasswordReset);
+  document.getElementById("newPasswordForm").addEventListener("submit", handleNewPasswordSubmit);
   document.getElementById("bookingForm").addEventListener("submit", handleBookingSubmit);
   document.getElementById("studioProfileForm").addEventListener("submit", handleSaveStudioProfile);
   document.getElementById("createDealForm").addEventListener("submit", handleSaveDeal);
+  document.getElementById("reviewForm").addEventListener("submit", handleReviewSubmit);
 
-  // Modals schließen bei Klick auf Hintergrund oder ESC
   document.querySelectorAll(".modal-backdrop").forEach((backdrop) => {
     backdrop.addEventListener("click", (e) => {
       if (e.target === backdrop) LC.closeModals();
@@ -420,42 +564,59 @@ function updateCommissionCalculator() {
   document.getElementById("calcRateLabel").textContent = `Provision (${String(rate).replace(".", ",")} %)`;
 }
 
-/* --- Auth & Session --- */
-async function handleSessionChange(session) {
-  state.user = session?.user || null;
-  state.profile = null;
-  state.studio = null;
-
-  if (state.user) {
-    try {
-      const profileResult = await apiFetch("profiles/me");
-      state.profile = profileResult.data;
-    } catch (error) {
-      showToast(`Profil konnte nicht aus Neon geladen werden: ${error.message}`, "error");
-      state.profile = {
-        id: state.user.id,
-        full_name: state.user.user_metadata?.full_name || state.user.email,
-        email: state.user.email,
-        phone: state.user.user_metadata?.phone || "",
-        role: state.user.user_metadata?.role || "customer",
-      };
-    }
-
-    if (state.profile.role === "studio") {
-      await loadStudioData();
-    }
-    await loadCustomerBookings();
+/* --- Auth & Session (100 % PostgreSQL) --- */
+async function restoreSession() {
+  try {
+    const res = await apiFetch("auth/me");
+    await applyLoggedInUser(res.data);
+  } catch {
+    state.user = null;
+    state.studio = null;
+    state.adminData = null;
+    renderAuthUI();
   }
+}
 
+async function applyLoggedInUser(user) {
+  state.user = user || null;
+  state.studio = null;
+  state.adminData = null;
   renderAuthUI();
+
+  if (!state.user) return;
+
+  const jobs = [loadCustomerBookings(), syncFavoritesFromServer()];
+  if (state.user.role === "studio" || state.user.role === "admin") {
+    jobs.push(loadStudioData());
+  }
+  if (state.user.role === "admin") {
+    jobs.push(loadAdminData());
+  }
+  await Promise.all(jobs);
+}
+
+async function syncFavoritesFromServer() {
+  try {
+    const res = await apiFetch("favorites");
+    const serverFavs = res.data || [];
+    const merged = Array.from(new Set([...serverFavs, ...state.favorites]));
+    state.favorites = merged;
+    saveLocalFavorites(merged);
+    updateFavoritesBadge();
+    renderDeals();
+  } catch {
+    // fallback to localStorage
+  }
 }
 
 function renderAuthUI() {
   const navArea = document.getElementById("authNavArea");
   const navCustomer = document.getElementById("navCustomerLink");
   const navStudio = document.getElementById("navStudioLink");
+  const navAdmin = document.getElementById("navAdminLink");
   const customerSec = document.getElementById("kunden-bereich");
   const studioSec = document.getElementById("studio-bereich");
+  const adminSec = document.getElementById("admin-bereich");
   const partnerCta = document.getElementById("partnerCta");
 
   if (!state.user) {
@@ -465,19 +626,23 @@ function renderAuthUI() {
     `;
     navCustomer.classList.add("hidden");
     navStudio.classList.add("hidden");
+    navAdmin.classList.add("hidden");
     customerSec.classList.add("hidden");
     studioSec.classList.add("hidden");
+    adminSec.classList.add("hidden");
     if (partnerCta) partnerCta.classList.remove("hidden");
     return;
   }
 
-  const isStudio = state.profile?.role === "studio";
-  const displayName = escapeHtml(state.profile?.full_name || state.user.email);
+  const isStudio = state.user.role === "studio" || state.user.role === "admin";
+  const isAdmin = state.user.role === "admin";
+  const displayName = escapeHtml(state.user.full_name || state.user.email);
+  const roleLabel = isAdmin ? "Admin" : state.user.role === "studio" ? "Studio" : "Kunde";
 
   navArea.innerHTML = `
     <span class="user-chip">
       ${displayName}
-      <span class="role-pill">${isStudio ? "Studio" : "Kunde"}</span>
+      <span class="role-pill">${roleLabel}</span>
     </span>
     <button type="button" class="btn btn-outline btn-sm" onclick="LC.logout()">Logout</button>
   `;
@@ -485,82 +650,147 @@ function renderAuthUI() {
   navCustomer.classList.remove("hidden");
   customerSec.classList.remove("hidden");
   document.getElementById("customerWelcome").textContent =
-    `Eingeloggt als ${state.profile?.full_name || state.user.email} (${state.user.email}).`;
+    `Eingeloggt als ${state.user.full_name || state.user.email} (${state.user.email}).`;
 
   navStudio.classList.toggle("hidden", !isStudio);
   studioSec.classList.toggle("hidden", !isStudio);
+  navAdmin.classList.toggle("hidden", !isAdmin);
+  adminSec.classList.toggle("hidden", !isAdmin);
   if (partnerCta) partnerCta.classList.toggle("hidden", isStudio);
 }
 
 async function handleRegister(e) {
   e.preventDefault();
-  const fullName = document.getElementById("regName").value.trim();
-  const phone = document.getElementById("regPhone").value.trim();
-  const email = document.getElementById("regEmail").value.trim();
-  const password = document.getElementById("regPassword").value;
-  const role = document.querySelector('input[name="regRole"]:checked').value;
+  const submitBtn = e.target.querySelector('button[type="submit"]');
+  submitBtn.disabled = true;
 
-  const { error } = await db.auth.signUp({
-    email,
-    password,
-    options: {
-      emailRedirectTo: window.location.origin,
-      data: { full_name: fullName, phone, role },
-    },
-  });
+  const payload = {
+    full_name: document.getElementById("regName").value.trim(),
+    phone: document.getElementById("regPhone").value.trim(),
+    email: document.getElementById("regEmail").value.trim(),
+    password: document.getElementById("regPassword").value,
+    role: document.querySelector('input[name="regRole"]:checked').value,
+  };
 
-  if (error) {
+  try {
+    const res = await apiFetch("auth/register", {
+      auth: false,
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+
+    e.target.reset();
+    LC.closeModals();
+
+    if (res.data?.requiresVerification) {
+      showToast(res.data.message || "Bitte bestätige zuerst deine E-Mail-Adresse.", "success");
+      return;
+    }
+
+    if (res.data?.token) setStoredToken(res.data.token);
+    await applyLoggedInUser(res.data?.user);
+    showToast("Willkommen bei LAST CALL! Dein Account ist sofort einsatzbereit.", "success");
+  } catch (error) {
     showToast("Registrierung fehlgeschlagen: " + error.message, "error");
-    return;
+  } finally {
+    submitBtn.disabled = false;
   }
-
-  e.target.reset();
-  LC.closeModals();
-  showToast("Account erstellt! Klicke jetzt auf den Bestätigungslink in deiner E-Mail.", "success");
 }
 
 async function handleLogin(e) {
   e.preventDefault();
-  const email = document.getElementById("loginEmail").value.trim();
-  const password = document.getElementById("loginPassword").value;
+  const submitBtn = e.target.querySelector('button[type="submit"]');
+  submitBtn.disabled = true;
 
-  const { error } = await db.auth.signInWithPassword({ email, password });
-  if (error) {
+  try {
+    const res = await apiFetch("auth/login", {
+      auth: false,
+      method: "POST",
+      body: JSON.stringify({
+        email: document.getElementById("loginEmail").value.trim(),
+        password: document.getElementById("loginPassword").value,
+      }),
+    });
+
+    if (res.data?.token) setStoredToken(res.data.token);
+    e.target.reset();
+    LC.closeModals();
+    await applyLoggedInUser(res.data?.user);
+    showToast("Willkommen zurück bei LAST CALL!", "success");
+  } catch (error) {
     showToast("Login fehlgeschlagen: " + error.message, "error");
-    return;
+  } finally {
+    submitBtn.disabled = false;
   }
-
-  e.target.reset();
-  LC.closeModals();
-  showToast("Willkommen zurück bei LAST CALL!", "success");
 }
 
 async function handlePasswordReset(e) {
   e.preventDefault();
   const email = document.getElementById("resetEmail").value.trim();
 
-  const { error } = await db.auth.resetPasswordForEmail(email, {
-    redirectTo: window.location.origin,
-  });
-
-  if (error) {
+  try {
+    const res = await apiFetch("auth/forgot-password", {
+      auth: false,
+      method: "POST",
+      body: JSON.stringify({ email }),
+    });
+    e.target.reset();
+    LC.closeModals();
+    showToast(res.data?.message || "Falls die E-Mail registriert ist, wurde ein Reset-Link gesendet.", "success");
+  } catch (error) {
     showToast("Fehler: " + error.message, "error");
-    return;
   }
+}
 
-  e.target.reset();
-  LC.closeModals();
-  showToast("Falls die E-Mail registriert ist, wurde ein Reset-Link gesendet.", "success");
+async function handleNewPasswordSubmit(e) {
+  e.preventDefault();
+  const token = document.getElementById("resetTokenInput").value;
+  const password = document.getElementById("newPasswordInput").value;
+
+  try {
+    const res = await apiFetch("auth/reset-password", {
+      auth: false,
+      method: "POST",
+      body: JSON.stringify({ token, password }),
+    });
+    if (res.data?.token) setStoredToken(res.data.token);
+    e.target.reset();
+    LC.closeModals();
+    await applyLoggedInUser(res.data?.user);
+    showToast("Passwort erfolgreich geändert! Du bist jetzt eingeloggt.", "success");
+  } catch (error) {
+    showToast(error.message, "error");
+  }
 }
 
 /* --- Öffentliche Termine laden & rendern --- */
+function renderDealSkeletons() {
+  const grid = document.getElementById("dealsGrid");
+  if (!grid) return;
+  grid.innerHTML = Array.from({ length: 3 })
+    .map(
+      () => `
+      <div class="deal-card skeleton-card" aria-hidden="true">
+        <div class="skeleton-banner"></div>
+        <div class="skeleton-body">
+          <div class="skeleton-line w-75"></div>
+          <div class="skeleton-line w-50"></div>
+          <div class="skeleton-line w-100"></div>
+        </div>
+      </div>`,
+    )
+    .join("");
+}
+
 async function loadPublicDeals() {
+  state.isLoadingDeals = true;
   try {
     const result = await apiFetch("deals", { auth: false });
     state.liveDeals = result.data || [];
-  } catch (error) {
-    showToast("Live-Datenbank nicht erreichbar – zeige Vorschau-Termine.", "info");
+  } catch {
     state.liveDeals = [];
+  } finally {
+    state.isLoadingDeals = false;
   }
 
   const banner = document.getElementById("showcaseBanner");
@@ -590,9 +820,7 @@ function updateHeroStats() {
     .filter((d) => Number(d.old_price) > Number(d.new_price))
     .map((d) => Math.round((1 - d.new_price / d.old_price) * 100));
 
-  const avg = discounts.length
-    ? Math.round(discounts.reduce((a, b) => a + b, 0) / discounts.length)
-    : 0;
+  const avg = discounts.length ? Math.round(discounts.reduce((a, b) => a + b, 0) / discounts.length) : 0;
   document.getElementById("statAvgDiscount").textContent = `${avg} %`;
 }
 
@@ -612,6 +840,7 @@ function matchesTimeFilter(iso) {
 }
 
 function renderDeals() {
+  if (state.isLoadingDeals) return;
   const grid = document.getElementById("dealsGrid");
   const empty = document.getElementById("dealsEmpty");
   const meta = document.getElementById("resultsMeta");
@@ -626,7 +855,7 @@ function renderDeals() {
       return false;
     }
     if (state.searchQuery) {
-      const hay = `${d.title} ${d.category} ${d.description || ""} ${d.studios?.studio_name || ""} ${d.studios?.city || ""} ${d.studios?.address || ""}`.toLowerCase();
+      const hay = `${d.title} ${d.category} ${d.branch || ""} ${d.description || ""} ${d.studios?.studio_name || ""} ${d.studios?.city || ""} ${d.studios?.address || ""}`.toLowerCase();
       if (!hay.includes(state.searchQuery)) return false;
     }
     return true;
@@ -639,14 +868,18 @@ function renderDeals() {
       const dbv = b.old_price > 0 ? 1 - b.new_price / b.old_price : 0;
       return dbv - da;
     }
+    if (state.sortBy === "rating") {
+      return Number(b.studios?.rating_avg || 0) - Number(a.studios?.rating_avg || 0);
+    }
     return new Date(a.appointment_time) - new Date(b.appointment_time);
   });
 
-  const modeLabel = state.liveDeals.length === 0
-    ? "Beispiel-Vorschau"
-    : state.showShowcaseOverlay
-      ? "Live + Beispiele"
-      : "Live aus Neon";
+  const modeLabel =
+    state.liveDeals.length === 0
+      ? "Beispiel-Vorschau"
+      : state.showShowcaseOverlay
+        ? "Live + Beispiele"
+        : "Live aus PostgreSQL";
 
   meta.textContent = `${list.length} von ${source.length} Terminen angezeigt (${modeLabel})${state.onlyFavorites ? " · Merkliste aktiv" : ""}`;
 
@@ -657,21 +890,23 @@ function renderDeals() {
   }
 
   empty.classList.add("hidden");
-  grid.innerHTML = list.map((deal) => {
-    const discount = deal.old_price > deal.new_price
-      ? Math.round((1 - deal.new_price / deal.old_price) * 100)
-      : 0;
-    const savedEur = Math.max(0, Number(deal.old_price) - Number(deal.new_price));
-    const isFav = state.favorites.includes(deal.id);
-    const studioName = escapeHtml(deal.studios?.studio_name || "Partner-Studio");
-    const studioCity = escapeHtml(deal.studios?.city || "");
+  grid.innerHTML = list
+    .map((deal) => {
+      const discount = deal.old_price > deal.new_price ? Math.round((1 - deal.new_price / deal.old_price) * 100) : 0;
+      const savedEur = Math.max(0, Number(deal.old_price) - Number(deal.new_price));
+      const isFav = state.favorites.includes(deal.id);
+      const s = deal.studios || {};
+      const studioName = escapeHtml(s.studio_name || "Partner-Studio");
+      const studioCity = escapeHtml(s.city || "");
+      const ratingBadge = formatRating(s.rating_avg, s.rating_count);
 
-    return `
+      return `
       <article class="deal-card">
         <div class="deal-banner ${categoryCssClass(deal.category)}">
           <div class="banner-badges">
             <span class="badge-cat">${escapeHtml(deal.category)}</span>
             ${discount > 0 ? `<span class="badge-discount">-${discount}% LAST CALL</span>` : ""}
+            ${s.is_verified ? `<span class="badge-verified" title="Von LAST CALL geprüft">✓ Verifiziert</span>` : ""}
             ${deal.isDemo ? `<span class="badge-demo">Vorschau</span>` : ""}
           </div>
           <button
@@ -687,6 +922,7 @@ function renderDeals() {
           <div class="deal-studio-line">
             <span>📍 ${studioName}${studioCity ? ` · ${studioCity}` : ""}</span>
             <span>· ⏱ ${Number(deal.duration_min || 60)} Min.</span>
+            ${ratingBadge ? `<span class="studio-rating-pill">${ratingBadge}</span>` : ""}
           </div>
           ${deal.description ? `<p class="deal-desc">${escapeHtml(deal.description)}</p>` : ""}
 
@@ -712,7 +948,8 @@ function renderDeals() {
         </div>
       </article>
     `;
-  }).join("");
+    })
+    .join("");
 }
 
 function updateFavoritesBadge() {
@@ -720,12 +957,11 @@ function updateFavoritesBadge() {
   document.getElementById("onlyFavBtn").classList.toggle("active", state.onlyFavorites);
 }
 
-/* --- Buchungen durchführen & anzeigen --- */
+/* --- Buchungen & Bewertungen --- */
 async function handleBookingSubmit(e) {
   e.preventDefault();
   if (!state.selectedDeal) return;
 
-  // Falls Beispiel-Termin gebucht wird (lokaler Test)
   if (state.selectedDeal.isDemo) {
     state.showcaseDeals = state.showcaseDeals.filter((d) => d.id !== state.selectedDeal.id);
     LC.closeModals();
@@ -735,28 +971,48 @@ async function handleBookingSubmit(e) {
     return;
   }
 
-  const name = document.getElementById("bookName").value.trim();
-  const email = document.getElementById("bookEmail").value.trim();
-  const phone = document.getElementById("bookPhone").value.trim();
+  const submitBtn = document.getElementById("bookingSubmitBtn");
+  submitBtn.disabled = true;
 
   try {
-    await apiFetch("bookings", {
+    const res = await apiFetch("bookings", {
       method: "POST",
       body: JSON.stringify({
         deal_id: state.selectedDeal.id,
-        name,
-        email,
-        phone,
+        name: document.getElementById("bookName").value.trim(),
+        email: document.getElementById("bookEmail").value.trim(),
+        phone: document.getElementById("bookPhone").value.trim(),
+        note: document.getElementById("bookNote").value.trim(),
       }),
     });
+    LC.closeModals();
+    const code = res.data?.booking_code || "";
+    showToast(`Termin verbindlich reserviert! Buchungscode: ${code}`, "success");
+    await LC.refreshAll();
   } catch (error) {
     showToast("Buchung nicht möglich: " + error.message, "error");
-    return;
+  } finally {
+    submitBtn.disabled = false;
   }
+}
 
-  LC.closeModals();
-  showToast("Termin verbindlich reserviert! Alle Details findest du unter „Meine Buchungen“.", "success");
-  await LC.refreshAll();
+async function handleReviewSubmit(e) {
+  e.preventDefault();
+  const bookingId = document.getElementById("reviewBookingId").value;
+  const rating = Number(document.getElementById("reviewRatingInput").value || 5);
+  const comment = document.getElementById("reviewComment").value.trim();
+
+  try {
+    await apiFetch("reviews", {
+      method: "POST",
+      body: JSON.stringify({ booking_id: bookingId, rating, comment }),
+    });
+    LC.closeModals();
+    showToast("Danke für deine verifizierte Bewertung!", "success");
+    await LC.refreshAll();
+  } catch (error) {
+    showToast("Bewertung fehlgeschlagen: " + error.message, "error");
+  }
 }
 
 async function loadCustomerBookings() {
@@ -783,23 +1039,30 @@ function renderCustomerBookings() {
     return;
   }
 
-  list.innerHTML = state.customerBookings.map((b) => `
+  list.innerHTML = state.customerBookings
+    .map(
+      (b) => `
     <div class="list-row">
       <div class="list-row-info">
         <strong>
           ${escapeHtml(b.deals?.title || "Beauty-Termin")} · ${formatEuro(b.price_eur)}
-          <span class="booking-code">${shortBookingCode(b.id)}</span>
+          <span class="booking-code">${escapeHtml(displayBookingCode(b))}</span>
         </strong>
-        <span>📍 ${escapeHtml(b.studios?.studio_name || "")} · ${escapeHtml(b.studios?.address || "")}, ${escapeHtml(b.studios?.city || "")}</span>
-        <span>🗓 ${b.deals?.appointment_time ? formatDateTime(b.deals.appointment_time) : "-"} · Bezahlung vor Ort im Studio</span>
+        <span>📍 ${escapeHtml(b.studios?.studio_name || "")}${b.studios?.is_verified ? " ✓" : ""} · ${escapeHtml(b.studios?.address || "")}, ${escapeHtml(b.studios?.city || "")}</span>
+        <span>🗓 ${b.deals?.appointment_time ? formatDateTime(b.deals.appointment_time) : "-"} · Bezahlung vor Ort · Stornofrist: ${Number(b.studios?.cancellation_hours ?? 2)} Std.</span>
+        ${b.customer_note ? `<span>📝 Hinweis: ${escapeHtml(b.customer_note)}</span>` : ""}
       </div>
       <div class="list-row-actions">
         <span class="status-badge status-${escapeHtml(b.status)}">${escapeHtml(b.status)}</span>
         ${b.deals?.appointment_time ? `<button type="button" class="btn btn-outline btn-sm" onclick="LC.downloadCalendarIcs('${b.id}')">📅 Kalender</button>` : ""}
         ${b.status === "gebucht" ? `<button type="button" class="btn btn-danger btn-sm" onclick="LC.cancelBooking('${b.id}')">Stornieren</button>` : ""}
+        ${b.status === "erledigt" && !b.review ? `<button type="button" class="btn btn-primary btn-sm" onclick="LC.openReviewModal('${b.id}')">★ Bewerten</button>` : ""}
+        ${b.review ? `<span class="studio-rating-pill">★ ${b.review.rating}/5 bewertet</span>` : ""}
       </div>
     </div>
-  `).join("");
+  `,
+    )
+    .join("");
 }
 
 /* --- Studio-Portal --- */
@@ -815,6 +1078,7 @@ async function loadStudioData() {
     showToast(`Studio-Daten konnten nicht geladen werden: ${error.message}`, "error");
     return;
   }
+
   state.studioDataError = "";
   state.studio = studio;
   const alertEl = document.getElementById("studioMissingProfileAlert");
@@ -825,6 +1089,7 @@ async function loadStudioData() {
     submitBtn.disabled = true;
     state.studioDeals = [];
     state.studioBookings = [];
+    state.studioAnalytics = null;
     renderStudioDashboard();
     renderStudioProfilePreview();
     return;
@@ -834,21 +1099,28 @@ async function loadStudioData() {
   submitBtn.disabled = false;
 
   document.getElementById("profStudioName").value = state.studio.studio_name || "";
+  document.getElementById("profBranch").value = state.studio.branch || "Beauty";
   document.getElementById("profCategory").value = state.studio.category || "Nägel";
+  document.getElementById("profPostalCode").value = state.studio.postal_code || "";
   document.getElementById("profCity").value = state.studio.city || "";
   document.getElementById("profAddress").value = state.studio.address || "";
   document.getElementById("profPhone").value = state.studio.phone || "";
   document.getElementById("profInstagram").value = state.studio.instagram || "";
+  document.getElementById("profWebsite").value = state.studio.website || "";
+  document.getElementById("profOpeningHours").value = state.studio.opening_hours || "";
+  document.getElementById("profCancelHours").value = state.studio.cancellation_hours ?? 2;
   document.getElementById("profDesc").value = state.studio.description || "";
   renderStudioProfilePreview();
 
   try {
-    const [dealsResult, bookingsResult] = await Promise.all([
+    const [dealsResult, bookingsResult, analyticsResult] = await Promise.all([
       apiFetch("studio/deals"),
       apiFetch("studio/bookings"),
+      apiFetch("studio/analytics"),
     ]);
     state.studioDeals = dealsResult.data || [];
     state.studioBookings = bookingsResult.data || [];
+    state.studioAnalytics = analyticsResult.data || null;
   } catch (error) {
     state.studioDeals = [];
     state.studioBookings = [];
@@ -863,16 +1135,24 @@ function renderStudioProfilePreview() {
   if (!box) return;
   const name = escapeHtml(document.getElementById("profStudioName").value.trim() || "Dein Studio-Name");
   const cat = escapeHtml(document.getElementById("profCategory").value || "Nägel");
+  const plz = escapeHtml(document.getElementById("profPostalCode").value.trim());
   const city = escapeHtml(document.getElementById("profCity").value.trim() || "Stadt / Bezirk");
   const address = escapeHtml(document.getElementById("profAddress").value.trim() || "Straße & Nummer");
   const ig = escapeHtml(document.getElementById("profInstagram").value.trim());
+  const hours = escapeHtml(document.getElementById("profOpeningHours").value.trim());
+  const cancelH = Number(document.getElementById("profCancelHours").value || 2);
   const desc = escapeHtml(document.getElementById("profDesc").value.trim() || "Hier erscheint deine Studio-Beschreibung für Kunden.");
 
   box.innerHTML = `
-    <span class="badge-cat" style="background:var(--rose-100);color:var(--bordeaux-700);">${cat}</span>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px;">
+      <span class="badge-cat" style="background:var(--rose-100);color:var(--bordeaux-700);">${cat}</span>
+      ${state.studio?.is_verified ? `<span class="badge-verified">✓ Verifiziert</span>` : `<span class="badge-demo">Prüfung ausstehend</span>`}
+    </div>
     <h4 class="preview-title">${name}</h4>
-    <div class="preview-meta">📍 ${address}, ${city}${ig ? ` · ${ig}` : ""}</div>
-    <p style="font-size:0.88rem;color:var(--muted);">${desc}</p>
+    <div class="preview-meta">📍 ${address}, ${plz ? `${plz} ` : ""}${city}${ig ? ` · ${ig}` : ""}</div>
+    ${hours ? `<div class="preview-meta">🕒 ${hours}</div>` : ""}
+    <div class="preview-meta">↺ Kostenlose Stornierung bis ${cancelH} Std. vor Termin</div>
+    <p style="font-size:0.88rem;color:var(--muted);margin-top:8px;">${desc}</p>
   `;
 }
 
@@ -883,60 +1163,178 @@ function renderStudioDashboard() {
   const openDeals = deals.filter((d) => d.status === "frei").length;
   const activeBookings = bookings.filter((b) => b.status === "gebucht").length;
   const doneBookings = bookings.filter((b) => b.status === "erledigt");
-  const totalRevenue = doneBookings.reduce((sum, b) => sum + Number(b.price_eur), 0);
-  const totalCommission = doneBookings.reduce((sum, b) => sum + Number(b.commission_eur), 0);
+  const totalRevenue = state.studioAnalytics
+    ? Number(state.studioAnalytics.total_revenue)
+    : doneBookings.reduce((sum, b) => sum + Number(b.price_eur), 0);
+  const totalCommission = state.studioAnalytics
+    ? Number(state.studioAnalytics.total_commission)
+    : doneBookings.reduce((sum, b) => sum + Number(b.commission_eur), 0);
 
   document.getElementById("kpiOpenDeals").textContent = openDeals;
   document.getElementById("kpiActiveBookings").textContent = activeBookings;
   document.getElementById("kpiRevenue").textContent = formatEuro(totalRevenue);
   document.getElementById("kpiCommission").textContent = formatEuro(totalCommission);
 
+  const breakdown = document.getElementById("studioCommissionBreakdown");
+  if (breakdown && state.studioAnalytics) {
+    breakdown.innerHTML = `
+      <span><strong>5 %</strong> Standard: ${formatEuro(state.studioAnalytics.commission_standard)}</span>
+      <span><strong>10 %</strong> Neukunde: ${formatEuro(state.studioAnalytics.commission_new_customer)}</span>
+      <span><strong>10,1 %</strong> Last-Minute: ${formatEuro(state.studioAnalytics.commission_last_minute)}</span>
+    `;
+  }
+
   const dealsList = document.getElementById("studioDealsList");
   dealsList.innerHTML = state.studioDataError
     ? `<div class="empty-state"><p>Studio-Daten konnten nicht geladen werden: ${escapeHtml(state.studioDataError)}</p><button type="button" class="btn btn-outline btn-sm" onclick="LC.refreshAll()">Erneut versuchen</button></div>`
     : deals.length === 0
-    ? `<div class="empty-state"><p>Noch keine Termine angelegt. Nutze oben eine Schnellvorlage oder lade 3 Beispiel-Termine in deine Datenbank.</p></div>`
-    : deals.map((d) => `
+      ? `<div class="empty-state"><p>Noch keine Termine angelegt. Nutze oben eine Schnellvorlage oder lade 3 Beispiel-Termine in deine Datenbank.</p></div>`
+      : deals
+          .map(
+            (d) => `
       <div class="list-row">
         <div class="list-row-info">
           <strong>${escapeHtml(d.title)} · ${formatEuro(d.new_price)} <small style="text-decoration:line-through;color:var(--muted);font-weight:500;">${formatEuro(d.old_price)}</small></strong>
-          <span>${escapeHtml(d.category)} · ${formatDateTime(d.appointment_time)} · ${Number(d.duration_min || 60)} Min. · ${d.is_last_minute ? "Last-Minute (10,1 %)" : "Standard / Neukunde"}</span>
+          <span>${escapeHtml(d.category)} · ${formatDateTime(d.appointment_time)} · ${Number(d.duration_min || 60)} Min. · ${d.is_last_minute ? "Last-Minute (10,1 %)" : "Standard / Neukunde (5–10 %)"}</span>
         </div>
         <div class="list-row-actions">
           <span class="status-badge status-${escapeHtml(d.status)}">${escapeHtml(d.status)}</span>
-          ${d.status === "frei" ? `
+          ${
+            d.status === "frei"
+              ? `
             <button type="button" class="btn btn-outline btn-sm" onclick="LC.editDeal('${d.id}')">Bearbeiten</button>
             <button type="button" class="btn btn-ghost btn-sm" onclick="LC.duplicateDeal('${d.id}')">Kopieren</button>
             <button type="button" class="btn btn-danger btn-sm" onclick="LC.deleteDeal('${d.id}')">Löschen</button>
-          ` : ""}
+          `
+              : ""
+          }
         </div>
       </div>
-    `).join("");
+    `,
+          )
+          .join("");
 
   const bookingsList = document.getElementById("studioBookingsList");
   bookingsList.innerHTML = state.studioDataError
     ? `<div class="empty-state"><p>Buchungen konnten nicht geladen werden.</p></div>`
     : bookings.length === 0
-    ? `<div class="empty-state"><p>Noch keine Kundenbuchungen eingegangen.</p></div>`
-    : bookings.map((b) => `
+      ? `<div class="empty-state"><p>Noch keine Kundenbuchungen eingegangen.</p></div>`
+      : bookings
+          .map(
+            (b) => `
       <div class="list-row">
         <div class="list-row-info">
           <strong>
             ${escapeHtml(b.deals?.title || "Termin")} – ${escapeHtml(b.customer_name)}
-            <span class="booking-code">${shortBookingCode(b.id)}</span>
+            <span class="booking-code">${escapeHtml(displayBookingCode(b))}</span>
           </strong>
           <span>Kontakt: ${escapeHtml(b.customer_phone)} · ${escapeHtml(b.customer_email)}</span>
           <span>Preis: ${formatEuro(b.price_eur)} · Provision (${b.commission_rate}% ${escapeHtml(b.booking_type)}): <strong>${formatEuro(b.commission_eur)}</strong></span>
+          ${b.customer_note ? `<span>📝 Kundenhinweis: ${escapeHtml(b.customer_note)}</span>` : ""}
         </div>
         <div class="list-row-actions">
           <span class="status-badge status-${escapeHtml(b.status)}">${escapeHtml(b.status)}</span>
-          ${b.status === "gebucht" ? `
+          ${
+            b.status === "gebucht"
+              ? `
             <button type="button" class="btn btn-success btn-sm" onclick="LC.setBookingStatus('${b.id}', 'erledigt')">Erledigt ✓</button>
             <button type="button" class="btn btn-danger btn-sm" onclick="LC.setBookingStatus('${b.id}', 'nicht_erschienen')">No-Show</button>
-          ` : ""}
+          `
+              : ""
+          }
         </div>
       </div>
-    `).join("");
+    `,
+          )
+          .join("");
+}
+
+/* --- Admin-Dashboard --- */
+async function loadAdminData() {
+  if (state.user?.role !== "admin") return;
+  try {
+    const res = await apiFetch("admin/overview");
+    state.adminData = res.data;
+    renderAdminDashboard();
+  } catch (error) {
+    showToast("Admin-Daten konnten nicht geladen werden: " + error.message, "error");
+  }
+}
+
+function renderAdminDashboard() {
+  if (!state.adminData) return;
+  const { summary, studios, recentBookings, recentLogs } = state.adminData;
+
+  document.getElementById("adminKpiUsers").textContent = summary.total_users;
+  document.getElementById("adminKpiStudios").textContent = `${summary.total_studios} (${summary.verified_studios} ✓)`;
+  document.getElementById("adminKpiDeals").textContent = summary.active_deals;
+  document.getElementById("adminKpiCommission").textContent = formatEuro(summary.total_commission);
+
+  const studiosEl = document.getElementById("adminStudiosList");
+  studiosEl.innerHTML =
+    studios.length === 0
+      ? `<div class="empty-state"><p>Noch keine Studios registriert.</p></div>`
+      : studios
+          .map(
+            (s) => `
+      <div class="list-row">
+        <div class="list-row-info">
+          <strong>
+            ${escapeHtml(s.studio_name)}
+            ${s.is_verified ? `<span class="badge-verified">✓ Verifiziert</span>` : ""}
+          </strong>
+          <span>📍 ${escapeHtml(s.address)}, ${escapeHtml(s.postal_code || "")} ${escapeHtml(s.city)} · ${escapeHtml(s.branch)} / ${escapeHtml(s.category)}</span>
+          <span>Inhaber: ${escapeHtml(s.owner_name)} (${escapeHtml(s.owner_email)}) · ${s.open_deals_count} offene Deals · ${s.bookings_count} Buchungen</span>
+        </div>
+        <div class="list-row-actions">
+          <span class="status-badge status-${s.status === "active" ? "frei" : "storniert"}">${escapeHtml(s.status)}</span>
+          <button type="button" class="btn btn-outline btn-sm" onclick="LC.adminUpdateStudio('${s.id}', { is_verified: ${!s.is_verified} })">
+            ${s.is_verified ? "Verifizierung lösen" : "Verifizieren ✓"}
+          </button>
+          <button type="button" class="btn ${s.status === "active" ? "btn-danger" : "btn-success"} btn-sm" onclick="LC.adminUpdateStudio('${s.id}', { status: '${s.status === "active" ? "suspended" : "active"}' })">
+            ${s.status === "active" ? "Pausieren" : "Aktivieren"}
+          </button>
+        </div>
+      </div>
+    `,
+          )
+          .join("");
+
+  const bookingsEl = document.getElementById("adminBookingsList");
+  bookingsEl.innerHTML =
+    recentBookings.length === 0
+      ? `<div class="empty-state"><p>Noch keine Plattform-Buchungen.</p></div>`
+      : recentBookings
+          .map(
+            (b) => `
+      <div class="list-row">
+        <div class="list-row-info">
+          <strong>${escapeHtml(b.deal_title || "Termin")} · ${escapeHtml(b.studio_name || "")} <span class="booking-code">${escapeHtml(b.booking_code)}</span></strong>
+          <span>Kunde: ${escapeHtml(b.customer_name)} · Preis: ${formatEuro(b.price_eur)} · Provision (${b.commission_rate}% ${escapeHtml(b.booking_type)}): <strong>${formatEuro(b.commission_eur)}</strong></span>
+        </div>
+        <div class="list-row-actions">
+          <span class="status-badge status-${escapeHtml(b.status)}">${escapeHtml(b.status)}</span>
+        </div>
+      </div>
+    `,
+          )
+          .join("");
+
+  const auditEl = document.getElementById("adminAuditList");
+  auditEl.innerHTML =
+    recentLogs.length === 0
+      ? `<div class="empty-state"><p>Noch keine Audit-Einträge.</p></div>`
+      : recentLogs
+          .map(
+            (log) => `
+      <div class="audit-row">
+        <span class="audit-action">${escapeHtml(log.action)}</span>
+        <span class="audit-meta">${escapeHtml(log.actor_email || "System")} · ${escapeHtml(log.entity_type)} ${escapeHtml(String(log.entity_id || "").slice(0, 8))}</span>
+        <span class="audit-time">${formatDateTime(log.created_at)}</span>
+      </div>
+    `,
+          )
+          .join("");
 }
 
 async function handleSaveStudioProfile(e) {
@@ -944,13 +1342,17 @@ async function handleSaveStudioProfile(e) {
   if (!state.user) return;
 
   const payload = {
-    owner_id: state.user.id,
     studio_name: document.getElementById("profStudioName").value.trim(),
+    branch: document.getElementById("profBranch").value,
     category: document.getElementById("profCategory").value,
+    postal_code: document.getElementById("profPostalCode").value.trim(),
     city: document.getElementById("profCity").value.trim(),
     address: document.getElementById("profAddress").value.trim(),
     phone: document.getElementById("profPhone").value.trim(),
     instagram: document.getElementById("profInstagram").value.trim(),
+    website: document.getElementById("profWebsite").value.trim(),
+    opening_hours: document.getElementById("profOpeningHours").value.trim(),
+    cancellation_hours: Number(document.getElementById("profCancelHours").value || 2),
     description: document.getElementById("profDesc").value.trim(),
   };
 
@@ -977,8 +1379,6 @@ async function handleSaveDeal(e) {
 
   const editId = document.getElementById("dealEditId").value;
   const payload = {
-    studio_id: state.studio.id,
-    owner_id: state.user.id,
     category: document.getElementById("dealCategory").value,
     title: document.getElementById("dealTitle").value.trim(),
     description: document.getElementById("dealDesc").value.trim(),
@@ -1036,17 +1436,27 @@ window.LC = {
     renderDeals();
   },
 
-  toggleFavorite(dealId) {
-    if (state.favorites.includes(dealId)) {
+  async toggleFavorite(dealId) {
+    const isSaved = state.favorites.includes(dealId);
+    if (isSaved) {
       state.favorites = state.favorites.filter((id) => id !== dealId);
       showToast("Von der Merkliste entfernt.", "info");
     } else {
       state.favorites.push(dealId);
       showToast("Termin auf deiner Merkliste gespeichert ♥", "success");
     }
-    localStorage.setItem(FAVORITES_KEY, JSON.stringify(state.favorites));
+    saveLocalFavorites(state.favorites);
     updateFavoritesBadge();
     renderDeals();
+
+    // Serverseitige Synchronisation für eingeloggte Nutzer (bei echten UUID-Deals)
+    if (state.user && !String(dealId).startsWith("demo-")) {
+      try {
+        await apiFetch(`favorites/${dealId}`, { method: isSaved ? "DELETE" : "POST" });
+      } catch {
+        // local state bleibt erhalten
+      }
+    }
   },
 
   toggleFavoritesFilter() {
@@ -1071,6 +1481,15 @@ window.LC = {
     document.getElementById("studioTabDeals").classList.toggle("hidden", target !== "deals");
     document.getElementById("studioTabBookings").classList.toggle("hidden", target !== "bookings");
     document.getElementById("studioTabProfile").classList.toggle("hidden", target !== "profile");
+  },
+
+  switchAdminTab(target) {
+    document.querySelectorAll("[data-admin-tab]").forEach((b) => {
+      b.classList.toggle("active", b.dataset.adminTab === target);
+    });
+    document.getElementById("adminTabStudios").classList.toggle("hidden", target !== "studios");
+    document.getElementById("adminTabBookings").classList.toggle("hidden", target !== "bookings");
+    document.getElementById("adminTabAudit").classList.toggle("hidden", target !== "audit");
   },
 
   applyDealTemplate(type) {
@@ -1148,14 +1567,14 @@ window.LC = {
       await apiFetch("deals", {
         method: "POST",
         body: JSON.stringify({
-      category: deal.category,
-      title: deal.title,
-      description: deal.description,
-      appointment_time: nextDayIso,
-      duration_min: deal.duration_min,
-      old_price: deal.old_price,
-      new_price: deal.new_price,
-      is_last_minute: deal.is_last_minute,
+          category: deal.category,
+          title: deal.title,
+          description: deal.description,
+          appointment_time: nextDayIso,
+          duration_min: deal.duration_min,
+          old_price: deal.old_price,
+          new_price: deal.new_price,
+          is_last_minute: deal.is_last_minute,
         }),
       });
     } catch (error) {
@@ -1167,30 +1586,35 @@ window.LC = {
     await LC.refreshAll();
   },
 
-  openDetailModal(dealId) {
+  async openDetailModal(dealId) {
     const deal = getActiveDealSource().find((d) => d.id === dealId);
     if (!deal) return;
 
-    const discount = deal.old_price > deal.new_price
-      ? Math.round((1 - deal.new_price / deal.old_price) * 100)
-      : 0;
+    const discount = deal.old_price > deal.new_price ? Math.round((1 - deal.new_price / deal.old_price) * 100) : 0;
     const s = deal.studios || {};
+    const ratingText = formatRating(s.rating_avg, s.rating_count);
 
     document.getElementById("detailBody").innerHTML = `
-      <span class="eyebrow">${escapeHtml(deal.category)}${discount > 0 ? ` · -${discount}% LAST CALL` : ""}</span>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px;">
+        <span class="eyebrow" style="margin:0;">${escapeHtml(deal.category)}${discount > 0 ? ` · -${discount}% LAST CALL` : ""}</span>
+        ${s.is_verified ? `<span class="badge-verified">✓ Verifiziertes Studio</span>` : ""}
+        ${ratingText ? `<span class="studio-rating-pill">${ratingText}</span>` : ""}
+      </div>
       <h3 style="color:var(--bordeaux-900);font-size:1.45rem;margin-bottom:6px;">${escapeHtml(deal.title)}</h3>
-      <p style="color:var(--muted);font-size:0.93rem;">${escapeHtml(deal.description || "Direkt buchbarer Beauty-Termin über LAST CALL.")}</p>
+      <p style="color:var(--muted);font-size:0.93rem;">${escapeHtml(deal.description || "Direkt buchbarer Termin über LAST CALL.")}</p>
 
       <div class="detail-grid">
         <div class="detail-item"><small>Datum &amp; Uhrzeit</small><strong>${formatDateTime(deal.appointment_time)}</strong></div>
         <div class="detail-item"><small>Dauer</small><strong>${Number(deal.duration_min || 60)} Minuten</strong></div>
         <div class="detail-item"><small>Studio</small><strong>${escapeHtml(s.studio_name || "Partner-Studio")}</strong></div>
-        <div class="detail-item"><small>Adresse</small><strong>${escapeHtml(s.address || "-")}, ${escapeHtml(s.city || "")}</strong></div>
+        <div class="detail-item"><small>Adresse</small><strong>${escapeHtml(s.address || "-")}, ${escapeHtml(s.postal_code || "")} ${escapeHtml(s.city || "")}</strong></div>
         <div class="detail-item"><small>Preis (vor Ort zahlen)</small><strong>${formatEuro(deal.new_price)}${deal.old_price > deal.new_price ? ` (statt ${formatEuro(deal.old_price)})` : ""}</strong></div>
-        <div class="detail-item"><small>Instagram / Kontakt</small><strong>${escapeHtml(s.instagram || s.phone || "Nach Buchung sichtbar")}</strong></div>
+        <div class="detail-item"><small>Öffnungszeiten / Storno</small><strong>${escapeHtml(s.opening_hours || "Nach Vereinbarung")} · Storno bis ${Number(s.cancellation_hours ?? 2)} Std.</strong></div>
       </div>
 
-      ${s.description ? `<p style="font-size:0.88rem;color:var(--muted);margin-bottom:10px;"><strong>Über das Studio:</strong> ${escapeHtml(s.description)}</p>` : ""}
+      ${s.description ? `<p style="font-size:0.88rem;color:var(--muted);margin-bottom:12px;"><strong>Über das Studio:</strong> ${escapeHtml(s.description)}</p>` : ""}
+
+      <div id="detailReviewsBox" class="reviews-section"></div>
 
       <div class="modal-actions">
         <button type="button" class="btn btn-outline" onclick="LC.closeModals()">Schließen</button>
@@ -1199,6 +1623,36 @@ window.LC = {
     `;
 
     document.getElementById("detailModal").classList.add("open");
+
+    // Echte Bewertungen aus PostgreSQL nachladen
+    if (!deal.isDemo && deal.studio_id) {
+      const box = document.getElementById("detailReviewsBox");
+      try {
+        const res = await apiFetch(`studios/${deal.studio_id}`, { auth: false });
+        const reviews = res.data?.reviews || [];
+        if (reviews.length > 0 && box) {
+          box.innerHTML = `
+            <h4>Verifizierte Kundenbewertungen (${reviews.length})</h4>
+            ${reviews
+              .slice(0, 4)
+              .map(
+                (r) => `
+              <div class="review-item">
+                <div class="review-head">
+                  <strong>${escapeHtml(r.author_name)}</strong>
+                  <span class="review-stars">${"★".repeat(r.rating)}${"☆".repeat(5 - r.rating)}</span>
+                </div>
+                ${r.comment ? `<p>${escapeHtml(r.comment)}</p>` : ""}
+              </div>
+            `,
+              )
+              .join("")}
+          `;
+        }
+      } catch {
+        // non-fatal
+      }
+    }
   },
 
   openAuthModal(tab = "login", preselectRole = null) {
@@ -1214,6 +1668,8 @@ window.LC = {
     document.getElementById("loginForm").classList.toggle("hidden", tab !== "login");
     document.getElementById("registerForm").classList.toggle("hidden", tab !== "register");
     document.getElementById("resetForm").classList.toggle("hidden", tab !== "reset");
+    document.getElementById("newPasswordForm").classList.toggle("hidden", tab !== "new-password");
+    document.getElementById("authTabsBar").classList.toggle("hidden", tab === "new-password");
     document.getElementById("tabBtnLogin").classList.toggle("active", tab === "login");
     document.getElementById("tabBtnRegister").classList.toggle("active", tab === "register");
   },
@@ -1229,19 +1685,33 @@ window.LC = {
     }
 
     state.selectedDeal = deal;
+    const cancelH = Number(deal.studios?.cancellation_hours ?? 2);
     document.getElementById("bookingSummary").innerHTML = `
       <strong>${escapeHtml(deal.title)}</strong>${deal.isDemo ? ` <span class="badge-demo">Vorschau-Test</span>` : ""}<br />
       ${escapeHtml(deal.studios?.studio_name || "")} · ${escapeHtml(deal.studios?.address || "")}, ${escapeHtml(deal.studios?.city || "")}<br />
-      ${formatDateTime(deal.appointment_time)} (${Number(deal.duration_min || 60)} Min.) · <strong>${formatEuro(deal.new_price)}</strong> vor Ort
+      ${formatDateTime(deal.appointment_time)} (${Number(deal.duration_min || 60)} Min.) · <strong>${formatEuro(deal.new_price)}</strong> vor Ort<br />
+      <small style="color:var(--muted);">Kostenlose Stornierung bis ${cancelH} Std. vor Termin.</small>
     `;
 
-    if (state.profile) {
-      document.getElementById("bookName").value = state.profile.full_name || "";
-      document.getElementById("bookEmail").value = state.profile.email || "";
-      document.getElementById("bookPhone").value = state.profile.phone || "";
+    if (state.user) {
+      document.getElementById("bookName").value = state.user.full_name || "";
+      document.getElementById("bookEmail").value = state.user.email || "";
+      document.getElementById("bookPhone").value = state.user.phone || "";
     }
-
+    document.getElementById("bookNote").value = "";
     document.getElementById("bookingModal").classList.add("open");
+  },
+
+  openReviewModal(bookingId) {
+    const booking = state.customerBookings.find((b) => b.id === bookingId);
+    if (!booking) return;
+    document.getElementById("reviewBookingId").value = bookingId;
+    document.getElementById("reviewModalSubtitle").textContent =
+      `${booking.studios?.studio_name || "Studio"} – ${booking.deals?.title || "Termin"}`;
+    document.getElementById("reviewRatingInput").value = "5";
+    document.getElementById("reviewComment").value = "";
+    document.querySelectorAll("#starPicker .star-btn").forEach((b) => b.classList.add("active"));
+    document.getElementById("reviewModal").classList.add("open");
   },
 
   closeModals() {
@@ -1249,7 +1719,13 @@ window.LC = {
   },
 
   async logout() {
-    await db.auth.signOut();
+    try {
+      await apiFetch("auth/logout", { method: "POST" });
+    } catch {
+      // ignore
+    }
+    setStoredToken("");
+    await applyLoggedInUser(null);
     showToast("Erfolgreich ausgeloggt.", "info");
   },
 
@@ -1294,10 +1770,24 @@ window.LC = {
     await LC.refreshAll();
   },
 
+  async adminUpdateStudio(studioId, patch) {
+    try {
+      await apiFetch(`admin/studios/${studioId}`, {
+        method: "POST",
+        body: JSON.stringify(patch),
+      });
+      showToast("Studio-Status aktualisiert.", "success");
+      await LC.refreshAll();
+    } catch (error) {
+      showToast(error.message, "error");
+    }
+  },
+
   downloadCalendarIcs(bookingId) {
     const b = state.customerBookings.find((item) => item.id === bookingId);
     if (!b || !b.deals?.appointment_time) return;
 
+    const code = displayBookingCode(b);
     const start = new Date(b.deals.appointment_time);
     const end = new Date(start.getTime() + Number(b.deals.duration_min || 60) * 60000);
     const toIcsDate = (d) => d.toISOString().replace(/[-:]/g, "").split(".")[0] + "Z";
@@ -1313,7 +1803,7 @@ window.LC = {
       `DTEND:${toIcsDate(end)}`,
       `SUMMARY:LAST CALL – ${b.deals.title}`,
       `LOCATION:${b.studios?.studio_name || ""}, ${b.studios?.address || ""}, ${b.studios?.city || ""}`,
-      `DESCRIPTION:Buchungscode ${shortBookingCode(b.id)} | Preis vor Ort: ${formatEuro(b.price_eur)}`,
+      `DESCRIPTION:Buchungscode ${code} | Preis vor Ort: ${formatEuro(b.price_eur)}`,
       "END:VEVENT",
       "END:VCALENDAR",
     ].join("\r\n");
@@ -1322,7 +1812,7 @@ window.LC = {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `LASTCALL-${shortBookingCode(b.id)}.ics`;
+    a.download = `LASTCALL-${code}.ics`;
     a.click();
     URL.revokeObjectURL(url);
   },
@@ -1335,7 +1825,7 @@ window.LC = {
 
     const header = ["Buchungscode", "Datum", "Behandlung", "Kunde", "E-Mail", "Telefon", "Typ", "Satz (%)", "Preis (EUR)", "Provision (EUR)", "Status"];
     const rows = state.studioBookings.map((b) => [
-      shortBookingCode(b.id),
+      displayBookingCode(b),
       b.deals?.appointment_time ? formatDateTime(b.deals.appointment_time) : "",
       b.deals?.title || "",
       b.customer_name,
@@ -1363,13 +1853,17 @@ window.LC = {
   },
 
   async refreshAll() {
-    await loadPublicDeals();
+    const jobs = [loadPublicDeals()];
     if (state.user) {
-      await loadCustomerBookings();
-      if (state.profile?.role === "studio") {
-        await loadStudioData();
+      jobs.push(loadCustomerBookings());
+      if (state.user.role === "studio" || state.user.role === "admin") {
+        jobs.push(loadStudioData());
+      }
+      if (state.user.role === "admin") {
+        jobs.push(loadAdminData());
       }
     }
+    await Promise.all(jobs);
   },
 
   openLegal(type) {
@@ -1379,68 +1873,37 @@ window.LC = {
     if (type === "impressum") {
       title.textContent = "Impressum – Entwurf";
       content.innerHTML = `
-        <p><strong>LAST CALL</strong> ist eine geplante Online-Plattform zur Vermittlung kurzfristig verfügbarer Beauty-Termine.</p>
-        <p><strong>Geplante Rechtsform:</strong> GmbH. Die Gesellschaftsgründung und Eintragung sind noch vor dem kommerziellen Plattformstart abzuschließen.</p>
+        <p><strong>LAST CALL</strong> ist eine Online-Plattform zur Vermittlung kurzfristig verfügbarer Termine.</p>
         <p><strong>Rechtsträger:</strong> [Firmenname nach Gründung]<br />
-        <strong>Vertretungsbefugte Person:</strong> [wird vor Veröffentlichung ergänzt]<br />
+        <strong>Vertretungsbefugte Person:</strong> [wird vor kommerziellem Start ergänzt]<br />
         <strong>Geschäftsanschrift:</strong> [wird vor Veröffentlichung ergänzt]<br />
         <strong>Kontakt:</strong> [geschäftliche E-Mail und Telefonnummer ergänzen]<br />
-        <strong>Firmenbuch / UID / zuständige Behörde:</strong> [Angaben nach Gründung und Gewerbeanmeldung ergänzen]</p>
-        <p><strong>Hinweis:</strong> Dieses Impressum ist ein Arbeitsentwurf und nicht vollständig. Vor dem öffentlichen Geschäftsbetrieb müssen die tatsächlichen Unternehmensdaten eingetragen und die Angaben rechtlich geprüft werden.</p>
+        <strong>Firmenbuch / UID / zuständige Behörde:</strong> [Angaben nach Gründung ergänzen]</p>
+        <p><strong>Hinweis:</strong> Dieses Impressum ist ein Arbeitsentwurf und muss vor dem öffentlichen Geschäftsbetrieb vollständig ausgefüllt und rechtlich geprüft werden.</p>
       `;
     } else if (type === "datenschutz") {
       title.textContent = "Datenschutz – Entwurf";
       content.innerHTML = `
-        <p>Diese Datenschutzhinweise sind ein Entwurf für die geplante Plattform LAST CALL. Verantwortliche Stelle, Kontakt und Aufbewahrungsfristen müssen vor dem Produktivstart ergänzt und rechtlich geprüft werden.</p>
-        <p><strong>Geplante Datenverarbeitung:</strong> Konto- und Profildaten (Name, E-Mail-Adresse und gegebenenfalls Telefonnummer), Studioangaben sowie Termin- und Buchungsdaten zur Bereitstellung der Plattform und Abwicklung von Reservierungen.</p>
-        <p><strong>Geplante technische Anbieter:</strong> Supabase Auth für die Anmeldung, Neon für die Anwendungsdatenbank und Netlify für Hosting und Server-Funktionen. Die konkreten Hosting-Regionen, Auftragsverarbeitungsverträge, Speicherfristen und etwaige Drittlandübermittlungen sind vor dem Start anhand der tatsächlich gewählten Kontoeinstellungen zu prüfen.</p>
-        <p>Betroffenenrechte, zuständige Aufsichtsbehörde, Kontakt für Datenschutzanfragen und Informationen zu lokalen Speicherungen (z. B. Merkliste und Darstellungseinstellungen) müssen in der endgültigen Erklärung vollständig beschrieben werden.</p>
+        <p>Diese Datenschutzhinweise sind ein Arbeitsentwurf für LAST CALL. Verantwortliche Stelle, Kontakt und Speicherfristen sind vor dem Produktivstart rechtlich zu prüfen.</p>
+        <p><strong>Verarbeitete Daten:</strong> Konto- und Profildaten (Name, E-Mail, Telefonnummer, sicher gehashtes Passwort), Studio-Angaben, Termin-, Buchungs- und Bewertungsdaten.</p>
+        <p><strong>Technische Infrastruktur:</strong> Eigenständige PostgreSQL-Datenbank (aktuell über Neon / Netlify, portierbar auf eigenen 24/7-Server). Passwörter werden mit scrypt und individuellem Salt gespeichert.</p>
       `;
     } else {
       title.textContent = "AGB & Stornierung – Entwurf";
       content.innerHTML = `
-        <p>Diese Nutzungsbedingungen sind noch nicht final und begründen kein verbindliches Angebot. Vermittlungsmodell, Vertragspartner, Preise und Gebühren müssen vor dem Start eindeutig festgelegt werden.</p>
-        <p><strong>Geplantes Modell:</strong> LAST CALL soll freie Beauty-Termine zwischen Kund:innen und teilnehmenden Studios vermitteln. Die konkreten Buchungs-, Zahlungs-, Stornierungs- und Provisionsbedingungen sind noch zu prüfen und zu ergänzen.</p>
-        <p><strong>Vor Produktivstart:</strong> Rechtliche Prüfung der Verbraucherinformationen, Rücktrittsrechte, Stornoregeln und Studiovereinbarungen; anschließend müssen diese Entwürfe durch vollständige, verbindliche Bedingungen ersetzt werden.</p>
+        <p>Diese Nutzungsbedingungen sind ein Entwurf und müssen vor dem kommerziellen Start rechtlich geprüft werden.</p>
+        <p><strong>Vermittlungsmodell:</strong> LAST CALL vermittelt freie Termine zwischen Kund:innen und teilnehmenden Studios. Die Bezahlung erfolgt vor Ort im Studio. Es gelten die jeweils beim Studio angegebenen Stornofristen.</p>
       `;
     }
 
     document.getElementById("legalModal").classList.add("open");
   },
 };
-/* --- Apple Ambient Spotlight & Theme Toggle --- */
-(function initAppleEffects() {
-  const savedTheme = localStorage.getItem("lastcall_theme") || "dark";
-  document.documentElement.setAttribute("data-theme", savedTheme);
 
-  const updateBtn = () => {
-    const btn = document.getElementById("themeToggleBtn");
-    if (!btn) return;
-    const isLight = document.documentElement.getAttribute("data-theme") === "light";
-    btn.textContent = isLight ? "☾" : "☀";
-  };
-  updateBtn();
-
-  window.LC.toggleTheme = function () {
-    const current = document.documentElement.getAttribute("data-theme") || "dark";
-    const next = current === "dark" ? "light" : "dark";
-    document.documentElement.setAttribute("data-theme", next);
-    localStorage.setItem("lastcall_theme", next);
-    updateBtn();
-  };
-
-  const spotlight = document.getElementById("ambientSpotlight");
-  if (spotlight) {
-    window.addEventListener("mousemove", (e) => {
-      spotlight.style.background = `radial-gradient(circle 760px at ${e.clientX}px ${e.clientY}px, rgba(255, 55, 95, 0.085), transparent 70%)`;
-    });
-  }
-})();
 /* ==========================================================================
    APPLE MORPH ENGINE – Spotlight, Theme, Sliding Pills, 3D Tilt & Scroll Morph
    ========================================================================== */
 (function initAppleMorphEngine() {
-  // 1. Dark/Light Theme (Standard: dark)
   const savedTheme = localStorage.getItem("lastcall_theme") || "dark";
   document.documentElement.setAttribute("data-theme", savedTheme);
 
@@ -1460,15 +1923,17 @@ window.LC = {
     updateThemeIcon();
   };
 
-  // 2. Mausfolgendes Ambient-Spotlight
   const spotlight = document.getElementById("ambientSpotlight");
   if (spotlight) {
-    window.addEventListener("mousemove", (e) => {
-      spotlight.style.background = `radial-gradient(circle 760px at ${e.clientX}px ${e.clientY}px, rgba(255, 55, 95, 0.09), transparent 70%)`;
-    }, { passive: true });
+    window.addEventListener(
+      "mousemove",
+      (e) => {
+        spotlight.style.background = `radial-gradient(circle 760px at ${e.clientX}px ${e.clientY}px, rgba(255, 55, 95, 0.09), transparent 70%)`;
+      },
+      { passive: true },
+    );
   }
 
-  // 3. Header Glass-Morph beim Scrollen
   const header = document.querySelector(".site-header");
   const syncHeader = () => {
     if (header) header.classList.toggle("scrolled", window.scrollY > 24);
@@ -1476,7 +1941,6 @@ window.LC = {
   window.addEventListener("scroll", syncHeader, { passive: true });
   syncHeader();
 
-  // 4. Sliding Morph-Pill für Filter-Bar & Studio-Tabs
   const pillTrackers = [];
 
   function attachMorphPill(containerSelector, itemSelector) {
@@ -1510,8 +1974,7 @@ window.LC = {
     pillTrackers.forEach((fn) => fn());
   }
 
-  // Auch aktualisieren, wenn Kategorien per Schnellkarte oder Reset geändert werden
-  ["quickSelectCategory", "resetFilters", "switchStudioTab"].forEach((fnName) => {
+  ["quickSelectCategory", "resetFilters", "switchStudioTab", "switchAdminTab"].forEach((fnName) => {
     const orig = window.LC[fnName];
     if (typeof orig === "function") {
       window.LC[fnName] = function (...args) {
@@ -1522,7 +1985,6 @@ window.LC = {
     }
   });
 
-  // 5. 3D-Tilt & Liquid-Glass Lichtreflex auf allen Karten (inkl. dynamischer Deals)
   const TILT_SELECTOR = ".deal-card, .cat-card, .step-card, .kpi-card";
   let activeTiltCard = null;
 
@@ -1533,29 +1995,32 @@ window.LC = {
     activeTiltCard = null;
   }
 
-  document.addEventListener("mousemove", (e) => {
-    const card = e.target.closest(TILT_SELECTOR);
-    if (card !== activeTiltCard) {
-      resetTiltCard();
-      activeTiltCard = card;
-    }
-    if (!card) return;
+  document.addEventListener(
+    "mousemove",
+    (e) => {
+      const card = e.target.closest(TILT_SELECTOR);
+      if (card !== activeTiltCard) {
+        resetTiltCard();
+        activeTiltCard = card;
+      }
+      if (!card || card.classList.contains("skeleton-card")) return;
 
-    const rect = card.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-    const rotY = ((x / rect.width) - 0.5) * 6;
-    const rotX = ((y / rect.height) - 0.5) * -6;
+      const rect = card.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+      const rotY = (x / rect.width - 0.5) * 6;
+      const rotX = (y / rect.height - 0.5) * -6;
 
-    card.classList.add("is-tilting");
-    card.style.setProperty("--mx", `${x}px`);
-    card.style.setProperty("--my", `${y}px`);
-    card.style.transform = `perspective(900px) rotateX(${rotX.toFixed(2)}deg) rotateY(${rotY.toFixed(2)}deg) translateY(-4px)`;
-  }, { passive: true });
+      card.classList.add("is-tilting");
+      card.style.setProperty("--mx", `${x}px`);
+      card.style.setProperty("--my", `${y}px`);
+      card.style.transform = `perspective(900px) rotateX(${rotX.toFixed(2)}deg) rotateY(${rotY.toFixed(2)}deg) translateY(-4px)`;
+    },
+    { passive: true },
+  );
 
   document.addEventListener("mouseleave", resetTiltCard);
 
-  // 6. Scroll-Reveal Blur & Scale Morph (IntersectionObserver)
   function initScrollReveal() {
     const targets = [
       { sel: ".section-head, .panel-header", cls: "reveal-blur" },
@@ -1563,14 +2028,17 @@ window.LC = {
       { sel: ".cat-card, .step-card, .faq-item, .hero-stat", cls: "reveal-up", stagger: true },
     ];
 
-    const observer = new IntersectionObserver((entries) => {
-      entries.forEach((entry) => {
-        if (entry.isIntersecting) {
-          entry.target.classList.add("visible");
-          observer.unobserve(entry.target);
-        }
-      });
-    }, { threshold: 0.1, rootMargin: "0px 0px -30px 0px" });
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add("visible");
+            observer.unobserve(entry.target);
+          }
+        });
+      },
+      { threshold: 0.1, rootMargin: "0px 0px -30px 0px" },
+    );
 
     targets.forEach(({ sel, cls, stagger }) => {
       document.querySelectorAll(sel).forEach((el, idx) => {
@@ -1586,6 +2054,7 @@ window.LC = {
   document.addEventListener("DOMContentLoaded", () => {
     attachMorphPill("#filterBar", ".filter-pill");
     attachMorphPill(".studio-tabs", ".tab-btn");
+    attachMorphPill(".admin-tabs", ".tab-btn");
     initScrollReveal();
     setTimeout(syncAllPills, 250);
   });

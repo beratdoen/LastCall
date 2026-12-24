@@ -2272,3 +2272,238 @@ textarea:focus {
   .orb-1, .orb-2, .orb-3, .deals-grid .deal-card { animation: none !important; }
   .reveal-blur, .reveal-scale, .reveal-up { opacity: 1 !important; filter: none !important; transform: none !important; }
 }
+
+
+/* ==========================================================================
+   LAST CALL v3.0 – Verified Badges, Ratings, Skeletons, Reviews & Admin UI
+   ========================================================================== */
+.badge-verified {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: var(--radius-pill);
+  font-size: 0.7rem;
+  font-weight: 700;
+  background: var(--success-bg);
+  color: var(--success);
+  border: 1px solid rgba(48, 209, 88, 0.35);
+}
+
+.studio-rating-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  font-size: 0.74rem;
+  font-weight: 700;
+  background: var(--warning-bg);
+  color: var(--warning);
+}
+
+/* Loading Skeletons */
+.skeleton-card {
+  min-height: 280px;
+  pointer-events: none;
+}
+
+.skeleton-banner {
+  height: 76px;
+  background: linear-gradient(90deg, var(--bg-space-gray-2) 25%, var(--bg-space-gray-3) 50%, var(--bg-space-gray-2) 75%);
+  background-size: 200% 100%;
+  animation: skeletonShimmer 1.4s infinite linear;
+}
+
+.skeleton-body {
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.skeleton-line {
+  height: 14px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, var(--bg-space-gray-2) 25%, var(--bg-space-gray-3) 50%, var(--bg-space-gray-2) 75%);
+  background-size: 200% 100%;
+  animation: skeletonShimmer 1.4s infinite linear;
+}
+
+.skeleton-line.w-75 { width: 75%; height: 18px; }
+.skeleton-line.w-50 { width: 50%; }
+.skeleton-line.w-100 { width: 100%; height: 42px; margin-top: 8px; }
+
+@keyframes skeletonShimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+/* Live Database Status Pill in Footer */
+.system-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-space-gray-2);
+  border: 1px solid var(--glass-border);
+  font-size: 0.76rem;
+  color: var(--text-secondary);
+}
+
+.status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--text-tertiary);
+}
+
+.status-dot.dot-live {
+  background: var(--success);
+  box-shadow: 0 0 10px var(--success);
+}
+
+.status-dot.dot-demo {
+  background: var(--warning);
+  box-shadow: 0 0 10px var(--warning);
+}
+
+/* Studio Commission Breakdown */
+.commission-breakdown {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+}
+
+.commission-breakdown span {
+  background: var(--bg-space-gray-2);
+  border: 1px solid var(--glass-border-light);
+  border-radius: var(--radius-pill);
+  padding: 5px 12px;
+}
+
+/* Reviews Section & Star Picker */
+.reviews-section {
+  margin: 16px 0 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.reviews-section h4 {
+  font-size: 0.92rem;
+  color: var(--text-main);
+}
+
+.review-item {
+  background: var(--bg-space-gray-1);
+  border: 1px solid var(--glass-border-light);
+  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+}
+
+.review-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 4px;
+  font-size: 0.84rem;
+}
+
+.review-stars {
+  color: var(--warning);
+  letter-spacing: 1px;
+}
+
+.review-item p {
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+}
+
+.star-picker {
+  display: flex;
+  gap: 8px;
+  padding: 4px 0;
+}
+
+.star-btn {
+  background: var(--bg-space-gray-2);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-sm);
+  width: 42px;
+  height: 42px;
+  font-size: 1.3rem;
+  color: var(--text-tertiary);
+  cursor: pointer;
+  transition: transform 0.15s var(--ease-spring), color 0.15s, border-color 0.15s;
+}
+
+.star-btn.active {
+  color: var(--warning);
+  border-color: rgba(255, 214, 10, 0.45);
+  background: var(--warning-bg);
+}
+
+.star-btn:hover {
+  transform: scale(1.08);
+}
+
+/* Admin Dashboard & Audit Log */
+.admin-tabs {
+  display: inline-flex;
+  gap: 6px;
+  padding: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-space-gray-1);
+  border: 1px solid var(--glass-border-light);
+  position: relative;
+}
+
+.admin-tabs.has-morph-pill .tab-btn {
+  position: relative;
+  z-index: 1;
+}
+
+.admin-tabs.has-morph-pill .tab-btn.active {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+
+.audit-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.audit-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 12px 16px;
+  background: var(--bg-space-gray-1);
+  border: 1px solid var(--glass-border-light);
+  border-radius: var(--radius-sm);
+  font-size: 0.82rem;
+}
+
+.audit-action {
+  font-family: var(--font-mono);
+  font-weight: 600;
+  color: var(--accent-rose);
+}
+
+.audit-meta {
+  color: var(--text-secondary);
+}
+
+.audit-time {
+  font-family: var(--font-mono);
+  color: var(--text-tertiary);
+  font-size: 0.76rem;
+}

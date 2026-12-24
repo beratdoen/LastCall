@@ -22,7 +22,7 @@
 
   <!-- Top-Hinweis bei Vorschau-Terminen -->
   <div id="showcaseBanner" class="top-banner hidden">
-    <span><strong>Demo-Ansicht:</strong> Die angezeigten Beispielangebote sind keine echten oder buchbaren Termine. Live-Angebote folgen zum Plattformstart.</span>
+    <span id="showcaseBannerText"><strong>Demo-Ansicht:</strong> Es sind aktuell noch keine Live-Termine in der Datenbank – du siehst realistische Beispielangebote.</span>
     <button type="button" class="banner-action" onclick="LC.openAuthModal('register', 'studio')">Erstes Studio anlegen</button>
   </div>
 
@@ -41,6 +41,7 @@
         <a href="#faq">FAQ</a>
         <a href="#kunden-bereich" id="navCustomerLink" class="hidden">Meine Buchungen</a>
         <a href="#studio-bereich" id="navStudioLink" class="hidden">Studio-Portal</a>
+        <a href="#admin-bereich" id="navAdminLink" class="hidden">Admin</a>
       </nav>
 
       <div class="nav-right">
@@ -108,6 +109,7 @@
             <option value="soonest">Nächster Termin zuerst</option>
             <option value="discount">Höchster Rabatt (%)</option>
             <option value="price-asc">Günstigster Preis (€)</option>
+            <option value="rating">Beste Studio-Bewertung</option>
           </select>
         </div>
 
@@ -218,19 +220,19 @@
         <div>
           <span class="eyebrow">Dein Kundenkonto</span>
           <h2>Meine gebuchten Termine</h2>
-          <p id="customerWelcome">Alle deine Reservierungen, Buchungscodes und Kalender-Einträge im Überblick.</p>
+          <p id="customerWelcome">Alle deine Reservierungen, Buchungscodes, Bewertungen und Kalender-Einträge im Überblick.</p>
         </div>
       </div>
       <div id="customerBookingsList" class="bookings-list"></div>
     </section>
 
-    <!-- Studio-Portal (nur für Studio-Accounts sichtbar) -->
+    <!-- Studio-Portal (nur für Studio- & Admin-Accounts sichtbar) -->
     <section id="studio-bereich" class="section-block dashboard-panel studio-panel hidden">
       <div class="panel-header">
         <div>
           <span class="eyebrow">Partner-Bereich</span>
           <h2>Studio-Portal &amp; Terminverwaltung</h2>
-          <p>Lege freie oder kurzfristig abgesagte Termine in Sekunden an und verwalte deine Buchungen &amp; Abrechnung.</p>
+          <p>Lege freie oder kurzfristig abgesagte Termine in Sekunden an und verwalte deine Buchungen &amp; Provisions-Abrechnung.</p>
         </div>
 
         <div class="studio-tabs">
@@ -294,10 +296,12 @@
                   <option value="Wimpern">Wimpern</option>
                   <option value="Hautpflege">Hautpflege</option>
                   <option value="Beauty">Beauty</option>
+                  <option value="Wellness">Wellness</option>
+                  <option value="Gastronomie">Gastronomie</option>
                 </select>
               </div>
               <div class="field">
-                <label for="dealTitle">Behandlung</label>
+                <label for="dealTitle">Behandlung / Angebot</label>
                 <input type="text" id="dealTitle" placeholder="z. B. Gel-Nägel Auffüllen inkl. Shellac" required />
               </div>
               <div class="field">
@@ -306,7 +310,7 @@
               </div>
               <div class="field">
                 <label for="dealDuration">Dauer (Minuten)</label>
-                <input type="number" id="dealDuration" value="60" min="15" max="300" required />
+                <input type="number" id="dealDuration" value="60" min="10" max="480" required />
               </div>
               <div class="field">
                 <label for="dealOldPrice">Normalpreis (€)</label>
@@ -342,9 +346,11 @@
       <!-- Tab 2: Eingehende Buchungen & Abrechnung -->
       <div id="studioTabBookings" class="studio-tab-content hidden">
         <div class="bookings-toolbar">
-          <p class="muted-note">
-            Provisionsmodell: <strong>5 %</strong> abgeschlossener Termin · <strong>10 %</strong> Neukunde über LAST CALL · <strong>10,1 %</strong> kurzfristiger Last-Minute-Ersatztermin.
-          </p>
+          <div class="commission-breakdown" id="studioCommissionBreakdown">
+            <span><strong>5 %</strong> Standard</span>
+            <span><strong>10 %</strong> Neukunde (automatisch erkannt)</span>
+            <span><strong>10,1 %</strong> Last-Minute</span>
+          </div>
           <button type="button" class="btn btn-outline btn-sm" onclick="LC.exportStudioBookingsCsv()">⬇ Abrechnung als CSV laden</button>
         </div>
         <div id="studioBookingsList" class="bookings-list"></div>
@@ -361,17 +367,32 @@
                 <input type="text" id="profStudioName" placeholder="z. B. Velvet Nails &amp; Beauty" required />
               </div>
               <div class="field">
+                <label for="profBranch">Branche</label>
+                <select id="profBranch">
+                  <option value="Beauty">Beauty</option>
+                  <option value="Wellness">Wellness</option>
+                  <option value="Gastronomie">Gastronomie</option>
+                  <option value="Services">Services</option>
+                </select>
+              </div>
+              <div class="field">
                 <label for="profCategory">Hauptkategorie</label>
                 <select id="profCategory">
                   <option value="Nägel">Nägel</option>
                   <option value="Wimpern">Wimpern</option>
                   <option value="Hautpflege">Hautpflege</option>
                   <option value="Beauty">Beauty</option>
+                  <option value="Wellness">Wellness</option>
+                  <option value="Gastronomie">Gastronomie</option>
                 </select>
               </div>
               <div class="field">
+                <label for="profPostalCode">PLZ</label>
+                <input type="text" id="profPostalCode" placeholder="z. B. 1010" />
+              </div>
+              <div class="field">
                 <label for="profCity">Stadt / Bezirk</label>
-                <input type="text" id="profCity" placeholder="z. B. Wien 1010" required />
+                <input type="text" id="profCity" placeholder="z. B. Wien" required />
               </div>
               <div class="field">
                 <label for="profAddress">Straße &amp; Hausnummer</label>
@@ -384,6 +405,18 @@
               <div class="field">
                 <label for="profInstagram">Instagram (@name)</label>
                 <input type="text" id="profInstagram" placeholder="@velvetnails.wien" />
+              </div>
+              <div class="field">
+                <label for="profWebsite">Website (optional)</label>
+                <input type="url" id="profWebsite" placeholder="https://dein-studio.at" />
+              </div>
+              <div class="field">
+                <label for="profOpeningHours">Öffnungszeiten</label>
+                <input type="text" id="profOpeningHours" placeholder="Mo–Sa 09:00–19:00" />
+              </div>
+              <div class="field">
+                <label for="profCancelHours">Kostenlose Stornofrist (Std.)</label>
+                <input type="number" id="profCancelHours" min="0" max="72" value="2" />
               </div>
             </div>
             <div class="field">
@@ -401,6 +434,52 @@
       </div>
     </section>
 
+    <!-- Admin-Dashboard (nur für role === 'admin' sichtbar) -->
+    <section id="admin-bereich" class="section-block dashboard-panel admin-panel hidden">
+      <div class="panel-header">
+        <div>
+          <span class="eyebrow">Plattform-Steuerung</span>
+          <h2>LAST CALL Admin-Zentrale</h2>
+          <p>Studios prüfen &amp; verifizieren, Plattform-Umsätze überwachen und Audit-Protokolle einsehen.</p>
+        </div>
+
+        <div class="admin-tabs">
+          <button type="button" class="tab-btn active" data-admin-tab="studios">Studios</button>
+          <button type="button" class="tab-btn" data-admin-tab="bookings">Buchungen</button>
+          <button type="button" class="tab-btn" data-admin-tab="audit">Audit-Log</button>
+        </div>
+      </div>
+
+      <div class="kpi-grid admin-kpi-grid">
+        <div class="kpi-card">
+          <span>Registrierte Nutzer</span>
+          <strong id="adminKpiUsers">0</strong>
+        </div>
+        <div class="kpi-card">
+          <span>Studios (Verifiziert)</span>
+          <strong id="adminKpiStudios">0</strong>
+        </div>
+        <div class="kpi-card">
+          <span>Aktive Live-Deals</span>
+          <strong id="adminKpiDeals">0</strong>
+        </div>
+        <div class="kpi-card highlight">
+          <span>Plattform-Provision (erledigt)</span>
+          <strong id="adminKpiCommission">0,00 €</strong>
+        </div>
+      </div>
+
+      <div id="adminTabStudios" class="admin-tab-content">
+        <div id="adminStudiosList" class="studio-list"></div>
+      </div>
+      <div id="adminTabBookings" class="admin-tab-content hidden">
+        <div id="adminBookingsList" class="bookings-list"></div>
+      </div>
+      <div id="adminTabAudit" class="admin-tab-content hidden">
+        <div id="adminAuditList" class="audit-list"></div>
+      </div>
+    </section>
+
     <!-- So funktioniert's -->
     <section id="so-gehts" class="section-block">
       <div class="section-head center">
@@ -414,17 +493,17 @@
         <article class="step-card">
           <div class="step-num">01</div>
           <h3>Kostenlos registrieren</h3>
-          <p>Erstelle deinen Account als Kunde oder Beauty-Studio und bestätige deine E-Mail-Adresse mit einem Klick.</p>
+          <p>Erstelle deinen Account als Kunde oder Studio in Sekunden – sicher verschlüsselt in unserer eigenen PostgreSQL-Datenbank.</p>
         </article>
         <article class="step-card">
           <div class="step-num">02</div>
           <h3>Freien Slot sichern</h3>
-          <p>Filtere nach Nägeln, Wimpern oder Hautpflege, vergleiche Last-Minute-Preise und reserviere direkt online.</p>
+          <p>Filtere nach Nägeln, Wimpern oder Hautpflege, vergleiche verifizierte Studios und reserviere direkt online.</p>
         </article>
         <article class="step-card">
           <div class="step-num">03</div>
           <h3>Im Studio vor Ort zahlen</h3>
-          <p>Dein Platz ist sofort fest für dich gebucht – inklusive Kalender-Datei. Bezahlt wird erst nach der Behandlung vor Ort.</p>
+          <p>Dein Platz ist sofort fest für dich gebucht – inklusive Buchungscode &amp; Kalender-Datei. Bezahlt wird erst nach der Behandlung vor Ort.</p>
         </article>
       </div>
     </section>
@@ -438,8 +517,8 @@
           Keine monatliche Fixgebühr zum Start – du verwaltest deine Termine im eigenen Studio-Portal und zahlst nur dann eine kleine Provision, wenn ein Termin über LAST CALL wirklich stattgefunden hat.
         </p>
         <ul class="benefit-list">
-          <li><strong>5 %</strong> bei regulär abgeschlossenen Terminen</li>
-          <li><strong>10 %</strong> für echte Neukunden über LAST CALL</li>
+          <li><strong>5 %</strong> bei regulär abgeschlossenen Terminen (Stammkunden)</li>
+          <li><strong>10 %</strong> für echte Neukunden über LAST CALL (automatisch erkannt)</li>
           <li><strong>10,1 %</strong> bei kurzfristig abgesagten Last-Minute-Slots</li>
         </ul>
         <button type="button" id="partnerCta" class="btn btn-light btn-lg" onclick="LC.openAuthModal('register', 'studio')">Studio kostenlos anmelden</button>
@@ -488,19 +567,19 @@
       <div class="faq-list">
         <details class="faq-item" open>
           <summary>Muss ich meinen Beauty-Termin online vorausbezahlen?</summary>
-          <p>Nein. Auf LAST CALL reservierst du deinen Termin kostenlos und bezahlst ganz entspannt direkt vor Ort im jeweiligen Beauty-Studio.</p>
+          <p>Nein. Auf LAST CALL reservierst du deinen Termin kostenlos und bezahlst ganz entspannt direkt vor Ort im jeweiligen Studio.</p>
         </details>
         <details class="faq-item">
-          <summary>Wie funktioniert die Registrierung und E-Mail-Bestätigung?</summary>
-          <p>Nach der Registrierung als Kunde oder Studio erhältst du automatisch eine Bestätigungs-E-Mail. Nach einem Klick auf den Link ist dein Konto sofort freigeschaltet.</p>
+          <summary>Wie funktioniert die Registrierung und Datensicherheit?</summary>
+          <p>Alle Konten, Buchungen und Studio-Daten liegen in unserer eigenen PostgreSQL-Datenbank mit modernem Passwort-Hashing (scrypt) und signierten HttpOnly-Sessions.</p>
         </details>
         <details class="faq-item">
           <summary>Was passiert, wenn ich meinen gebuchten Termin doch nicht wahrnehmen kann?</summary>
-          <p>Unter „Meine Buchungen“ kannst du offene Termine rechtzeitig stornieren. Der freie Slot wird dadurch automatisch wieder für andere Kunden auf LAST CALL freigegeben.</p>
+          <p>Unter „Meine Buchungen“ kannst du offene Termine innerhalb der jeweiligen Studio-Stornofrist kostenlos stornieren. Der freie Slot wird dadurch automatisch wieder freigegeben.</p>
         </details>
         <details class="faq-item">
           <summary>Kommen künftig noch weitere Branchen neben Beauty dazu?</summary>
-          <p>Ja! Zum Start konzentrieren wir uns auf Nägel, Wimpern, Hautpflege und Beauty-Behandlungen – danach erweitern wir LAST CALL schrittweise auf Gastronomie, Restaurants und weitere lokale Dienstleistungen.</p>
+          <p>Ja! Unsere Datenbank und Plattform-Architektur sind bereits für Beauty, Wellness, Gastronomie und weitere lokale Dienstleistungen vorbereitet.</p>
         </details>
       </div>
     </section>
@@ -515,7 +594,11 @@
           <span class="brand-text">LAST <em>CALL</em></span>
         </div>
         <p class="footer-copy">Deine Plattform für spontane Beauty-Termine &amp; Last-Minute-Angebote.</p>
-        <p class="footer-status"><span class="pulse-dot"></span> Projekt in Vorbereitung · GmbH-Gründung geplant</p>
+        <p class="footer-status">
+          <span id="systemStatusPill" class="system-status-pill">
+            <span class="status-dot"></span> Prüfe Datenbankverbindung...
+          </span>
+        </p>
       </div>
       <div class="footer-links">
         <button type="button" onclick="LC.openLegal('impressum')">Impressum (Entwurf)</button>
@@ -530,7 +613,7 @@
     <div class="modal-card">
       <button type="button" class="modal-close" onclick="LC.closeModals()">×</button>
 
-      <div class="auth-tabs">
+      <div class="auth-tabs" id="authTabsBar">
         <button type="button" class="auth-tab active" id="tabBtnLogin" onclick="LC.switchAuthTab('login')">Einloggen</button>
         <button type="button" class="auth-tab" id="tabBtnRegister" onclick="LC.switchAuthTab('register')">Account erstellen</button>
       </div>
@@ -539,11 +622,11 @@
         <h3>Willkommen zurück</h3>
         <div class="field">
           <label for="loginEmail">E-Mail-Adresse</label>
-          <input type="email" id="loginEmail" required placeholder="name@beispiel.at" />
+          <input type="email" id="loginEmail" required placeholder="name@beispiel.at" autocomplete="email" />
         </div>
         <div class="field">
           <label for="loginPassword">Passwort</label>
-          <input type="password" id="loginPassword" required placeholder="Dein Passwort" />
+          <input type="password" id="loginPassword" required placeholder="Dein Passwort" autocomplete="current-password" />
         </div>
         <button type="submit" class="btn btn-primary full-width">Einloggen</button>
         <button type="button" class="text-link" onclick="LC.switchAuthTab('reset')">Passwort vergessen?</button>
@@ -564,23 +647,23 @@
 
         <div class="field">
           <label for="regName">Vor- und Nachname</label>
-          <input type="text" id="regName" required placeholder="z. B. Lisa Gruber" />
+          <input type="text" id="regName" required placeholder="z. B. Lisa Gruber" autocomplete="name" />
         </div>
         <div class="field">
           <label for="regPhone">Telefonnummer</label>
-          <input type="tel" id="regPhone" required placeholder="+43 660 ..." />
+          <input type="tel" id="regPhone" required placeholder="+43 660 ..." autocomplete="tel" />
         </div>
         <div class="field">
           <label for="regEmail">E-Mail-Adresse</label>
-          <input type="email" id="regEmail" required placeholder="name@beispiel.at" />
+          <input type="email" id="regEmail" required placeholder="name@beispiel.at" autocomplete="email" />
         </div>
         <div class="field">
-          <label for="regPassword">Passwort (mind. 6 Zeichen)</label>
-          <input type="password" id="regPassword" minlength="6" required placeholder="Sicheres Passwort" />
+          <label for="regPassword">Passwort (mind. 8 Zeichen)</label>
+          <input type="password" id="regPassword" minlength="8" required placeholder="Sicheres Passwort" autocomplete="new-password" />
         </div>
 
-        <p class="form-hint">Nach dem Absenden senden wir dir automatisch einen <strong>Bestätigungslink an deine E-Mail</strong>.</p>
-        <button type="submit" class="btn btn-primary full-width">Registrieren &amp; E-Mail senden</button>
+        <p class="form-hint">Dein Konto wird direkt sicher in unserer PostgreSQL-Datenbank angelegt.</p>
+        <button type="submit" class="btn btn-primary full-width">Account kostenlos erstellen</button>
       </form>
 
       <form id="resetForm" class="modal-form hidden">
@@ -592,6 +675,17 @@
         </div>
         <button type="submit" class="btn btn-primary full-width">Reset-Link senden</button>
         <button type="button" class="text-link" onclick="LC.switchAuthTab('login')">Zurück zum Login</button>
+      </form>
+
+      <form id="newPasswordForm" class="modal-form hidden">
+        <h3>Neues Passwort festlegen</h3>
+        <p class="form-hint">Wähle ein neues sicheres Passwort mit mindestens 8 Zeichen.</p>
+        <input type="hidden" id="resetTokenInput" value="" />
+        <div class="field">
+          <label for="newPasswordInput">Neues Passwort</label>
+          <input type="password" id="newPasswordInput" minlength="8" required placeholder="Mindestens 8 Zeichen" autocomplete="new-password" />
+        </div>
+        <button type="submit" class="btn btn-primary full-width">Passwort speichern &amp; einloggen</button>
       </form>
     </div>
   </div>
@@ -624,15 +718,50 @@
           <label for="bookPhone">Telefonnummer (für Rückfragen des Studios)</label>
           <input type="tel" id="bookPhone" required />
         </div>
+        <div class="field">
+          <label for="bookNote">Hinweis ans Studio (optional)</label>
+          <input type="text" id="bookNote" maxlength="400" placeholder="z. B. empfindliche Haut, Farbwunsch..." />
+        </div>
 
         <label class="checkbox-row">
           <input type="checkbox" id="bookTerms" required />
-          <span>Ich akzeptiere die AGB &amp; Stornierungsbedingungen. Die Bezahlung erfolgt vor Ort im Studio; Vertragspartner der Behandlung ist das jeweilige Beauty-Studio.</span>
+          <span>Ich akzeptiere die AGB &amp; Stornierungsbedingungen. Die Bezahlung erfolgt vor Ort im Studio; Vertragspartner der Behandlung ist das jeweilige Studio.</span>
         </label>
 
         <div class="modal-actions">
           <button type="button" class="btn btn-outline" onclick="LC.closeModals()">Abbrechen</button>
-          <button type="submit" class="btn btn-primary">Verbindlich reservieren</button>
+          <button type="submit" id="bookingSubmitBtn" class="btn btn-primary">Verbindlich reservieren</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Bewertungs-Modal -->
+  <div class="modal-backdrop" id="reviewModal" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <button type="button" class="modal-close" onclick="LC.closeModals()">×</button>
+      <h3>Studio bewerten</h3>
+      <p id="reviewModalSubtitle" class="form-hint"></p>
+      <form id="reviewForm" class="modal-form">
+        <input type="hidden" id="reviewBookingId" value="" />
+        <div class="field">
+          <label>Deine Bewertung</label>
+          <div class="star-picker" id="starPicker">
+            <button type="button" class="star-btn active" data-star="1">★</button>
+            <button type="button" class="star-btn active" data-star="2">★</button>
+            <button type="button" class="star-btn active" data-star="3">★</button>
+            <button type="button" class="star-btn active" data-star="4">★</button>
+            <button type="button" class="star-btn active" data-star="5">★</button>
+          </div>
+          <input type="hidden" id="reviewRatingInput" value="5" />
+        </div>
+        <div class="field">
+          <label for="reviewComment">Dein Feedback (optional)</label>
+          <textarea id="reviewComment" rows="3" maxlength="600" placeholder="Wie war dein Termin im Studio?"></textarea>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-outline" onclick="LC.closeModals()">Abbrechen</button>
+          <button type="submit" class="btn btn-primary">Bewertung absenden</button>
         </div>
       </form>
     </div>
@@ -650,7 +779,6 @@
   <!-- Toast-Meldungen -->
   <div id="toastContainer" class="toast-container"></div>
 
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="app.js"></script>
 </body>
 </html>

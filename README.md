@@ -1,102 +1,100 @@
-# LAST CALL
+# LAST CALL v3.0
 
-Beauty-Last-Minute-Plattform für Kunden und Studios.
+Professionelle Last-Minute-Buchungsplattform für Beauty-Studios (vorbereitet für Wellness, Gastronomie & weitere Branchen) – mit **eigenständiger PostgreSQL-Datenbank**, **eingebauter Authentifizierung** und **Dual-Betrieb**:
+
+1. **Jetzt kostenlos starten auf Netlify** (`*.netlify.app` – keine eigene Domain nötig) + kostenloser Neon PostgreSQL-Datenbank.
+2. **Später 1:1 umziehen auf deinen eigenen 24/7-Server** (VPS / Root-Server) mit einem einzigen Befehl via `docker compose up -d` oder `npm start` – ohne Code-Änderungen!
+
+---
 
 ## Architektur
 
-- **Frontend:** statische Website auf Netlify
-- **Datenbank:** Neon PostgreSQL
-- **Backend:** Netlify Functions
-- **Login:** Supabase Auth
-- **KI:** Google Gemini
+- **Frontend:** `index.html`, `app.js`, `style.css` (Apple/macOS Pro Dark & Light Mode, keine Drittanbieter-Auth-SDKs)
+- **Gemeinsames Backend:** `server/api.js`, `server/auth.js`, `server/db.js`, `server/mailer.js`
+  - Läuft auf **Netlify** über den dünnen Adapter `netlify/functions/api.js`
+  - Läuft auf deinem **24/7-Server** über `server/index.js` (inkl. Static-Hosting, Security-Header & automatischem Ablauf-Cleanup)
+- **Datenbank (PostgreSQL):**
+  - Automatische Treiberwahl in `server/db.js`: `@neondatabase/serverless` auf Netlify/Neon, `pg` Connection-Pool auf 24/7-Server/Docker
+  - Versionierte Migrationen in `database/migrations/` + Komplettschema in `database/schema.sql`
+  - Tabellen: `users`, `studios`, `deals`, `bookings`, `favorites`, `reviews`, `audit_logs`, `schema_migrations`
+- **Authentifizierung:** 100 % eigenständig in PostgreSQL (`crypto.scrypt` Passwort-Hashing + HS256 JWT in HttpOnly-Cookie & Bearer-Header) – keine Abhängigkeit mehr von Supabase!
+- **Provisions-Logik (automatisch in SQL):**
+  - **5,0 %** Standard (Stammkunde)
+  - **10,0 %** Neukunde (automatisch erkannt, wenn der Kunde noch nie bei diesem Studio gebucht hat)
+  - **10,1 %** Last-Minute-Slot
+- **Vertrauen & Steuerung:** Verifizierte Bewertungen (nur nach erledigter Buchung), Studio-Verifizierung (`✓ Verifiziert`), Stornofristen pro Studio, Buchungscodes (`LC-XXXXXX`), CSV-Abrechnung, `.ics`-Kalenderexport und **Admin-Zentrale** (`role = 'admin'`).
 
-Supabase wird nur für Anmeldung, Registrierung, E-Mail-Verifizierung und Passwort-Reset verwendet. Studios, Termine und Buchungen liegen in Neon.
+---
 
-## Lokale Einrichtung
+## Phase 1: Jetzt kostenlos auf Netlify (ohne eigene Domain)
 
-1. Abhängigkeiten installieren:
+### 1. Kostenlose PostgreSQL-Datenbank bei Neon anlegen
+1. Kostenloses Projekt auf [neon.tech](https://neon.tech) anlegen.
+2. Im Neon SQL-Editor den Inhalt von `database/schema.sql` einmalig ausführen (legt alle Tabellen & Indizes an).
+3. Den `DATABASE_URL` Verbindungsstring kopieren (`postgresql://...`).
 
-   ```bash
-   npm install
-   ```
+### 2. Netlify verbinden & Umgebungsvariablen setzen
+Das GitHub-Repository in Netlify importieren (Build-Command `npm run build` und Publish-Dir `dist` sind bereits in `netlify.toml` konfiguriert).
 
-2. `.env.example` nach `.env` kopieren. Für den Start DATABASE_URL, SUPABASE_URL
-   und SUPABASE_ANON_KEY eintragen. Gemini bleibt ohne API-Key deaktiviert und
-   kann später ergänzt werden.
+Unter **Netlify → Site configuration → Environment variables** eintragen:
 
-3. Neon-Schema ausführen:
+| Variable | Pflicht? | Beschreibung |
+|---|---|---|
+| `DATABASE_URL` | **Ja** | Neon PostgreSQL Verbindungsstring |
+| `AUTH_SECRET` | **Ja** | Zufälliger geheimer Schlüssel (mind. 32 Zeichen, z. B. `openssl rand -hex 32`) |
+| `ADMIN_EMAIL` | Empfohlen | Deine E-Mail – bekommt bei Registrierung automatisch Admin-Rechte |
+| `APP_URL` | Empfohlen | Deine kostenlose Netlify-URL, z. B. `https://lastcall.netlify.app` |
+| `RESEND_API_KEY` | Optional | Für echte E-Mail-Buchungsbestätigungen & Passwort-Reset via Resend |
+| `EMAIL_FROM` | Optional | Absenderadresse für E-Mails |
+| `GEMINI_API_KEY` | Optional | Aktiviert die natürliche KI-Suche |
 
-   ```text
-   database/schema.sql
-   ```
+Danach **Trigger deploy** klicken – deine Plattform läuft sofort live unter `https://dein-projekt.netlify.app`! Den Live-Verbindungsstatus siehst du direkt unten im Footer und unter `/api/health`.
 
-   Das SQL kann in der Neon-Konsole geöffnet und ausgeführt werden.
+---
 
-4. Lokal starten:
+## Phase 2: 1:1 Umzug auf eigenen 24/7-Server
 
-   ```bash
-   npm run dev
-   ```
+Sobald du bereit für deinen eigenen 24/7-Server (z. B. Hetzner, Netcup, Contabo oder eigener Linux-Server) bist:
 
-Vor dem Start der API müssen DATABASE_URL, SUPABASE_URL und
-SUPABASE_ANON_KEY in `.env` gesetzt sein. Die öffentliche Website funktioniert
-auch ohne Zugangsdaten mit den eingebauten Vorschau-Terminen.
+### Variante A: Mit Docker Compose (empfohlen – 1 Befehl, inkl. eigener PostgreSQL 16!)
+```bash
+git clone <dein-repo> lastcall && cd lastcall
+cp .env.example .env
+# In .env: POSTGRES_PASSWORD, AUTH_SECRET, ADMIN_EMAIL & APP_URL setzen
+docker compose up -d --build
+```
+- Startet **PostgreSQL 16** mit persistentem Volume + **LAST CALL Server** auf Port `3000`.
+- `AUTO_MIGRATE=true` legt beim Start automatisch alle Tabellen an.
+- `restart: unless-stopped` und eingebauter `HEALTHCHECK` (`/api/health`) sorgen für echten 24/7-Betrieb.
 
-## Netlify-Umgebung
+### Variante B: Direkt mit Node.js 20+ & lokalem PostgreSQL
+```bash
+npm install
+cp .env.example .env
+# DATABASE_URL und AUTH_SECRET eintragen
+npm run migrate
+npm run build
+npm start
+```
+Eine fertige systemd-Vorlage liegt unter `deploy/lastcall.service.example`.
 
-Unter **Netlify → Site configuration → Environment variables** müssen gesetzt werden:
+### Admin-Account anlegen oder hochstufen
+```bash
+npm run create-admin -- admin@deine-adresse.at "SicheresPasswort123" "Dein Name"
+```
+(Alternativ einfach mit der E-Mail aus `ADMIN_EMAIL` auf der Website registrieren.)
 
-| Variable | Zweck |
-|---|---|
-| `DATABASE_URL` | Neon-Verbindungsstring |
-| `SUPABASE_URL` | Supabase-Projekt-URL |
-| `SUPABASE_ANON_KEY` | Supabase anon/public key |
-| `GEMINI_API_KEY` | Optional; schaltet die KI-Suche frei |
-| `GEMINI_MODEL` | Optional, Standard: `gemini-2.5-flash` |
+---
 
-Die Werte müssen als Netlify-Umgebungsvariablen gesetzt werden. `SUPABASE_URL`
-und `SUPABASE_ANON_KEY` müssen dieselben öffentlichen Supabase-Werte sein, die
-im vorhandenen Frontend für die Anmeldung verwendet werden. Die Neon- und
-Gemini-Schlüssel dürfen nie in `app.js`, HTML oder CSS stehen.
+## API-Endpunkte (identisch auf Netlify & 24/7-Server)
 
-Supabase Auth muss in den Auth-URL-Einstellungen die Netlify-Produktionsadresse
-als Site URL und Redirect URL erlauben. Die kostenlose Netlify-Adresse unter
-`*.netlify.app` reicht zum Start; eine eigene Domain kann später verbunden werden.
-
-## Datenbank initialisieren
-
-Nach dem Anlegen eines Neon-Projekts wird `database/schema.sql` einmalig in der Neon-Konsole ausgeführt.
-
-Der Produktionsstart sollte mit echten Studio-Profilen erfolgen. Die Vorschau-Termine bleiben sichtbar, bis echte Neon-Termine vorhanden sind.
-
-Netlify hostet die Website dauerhaft und führt API-Aufrufe als Serverless
-Functions aus; ein eigener Rechner oder ein dauerhaft laufender Server ist dafür
-nicht erforderlich. Neon stellt die PostgreSQL-Datenbank bereit. Externe Dienste
-müssen nach dem Anlegen ihrer Projekte mit den oben genannten Variablen verbunden
-werden, bevor echte Daten gespeichert werden können.
-
-## Veröffentlichung
-
-Das GitHub-Repository in Netlify importieren und den Build-Befehl
-`npm run build` sowie das Publish-Verzeichnis `dist` verwenden (beides steht
-bereits in `netlify.toml`). Wenn Netlify mit dem GitHub-Repository verbunden ist,
-startet jeder Push auf den konfigurierten Produktions-Branch automatisch einen
-neuen Deploy. Eine eigene Domain kann später in den Domain-Einstellungen der
-Netlify-Site verbunden werden; bis dahin funktioniert die kostenlose
-`*.netlify.app`-Adresse.
-
-Die rechtlichen Texte im Footer sind ausdrücklich Entwürfe. Vor echten
-Registrierungen oder Buchungen müssen Unternehmensdaten, Datenschutz,
-Nutzungsbedingungen und die tatsächliche Anbieter-Konfiguration ergänzt und
-rechtlich geprüft werden.
-
-## Wichtige API-Endpunkte
-
-- `GET /api/deals` – öffentliche freie Termine
-- `POST /api/gemini/search` – natürliche Beauty-Suche
-- `GET /api/customer/bookings` – eigene Buchungen
-- `GET /api/studio/deals` – Termine eines Studios
-- `POST /api/studios` – Studio-Profil speichern
-- `POST /api/deals` – Termin veröffentlichen
-- `PUT /api/deals` – Termin bearbeiten
-- `POST /api/bookings` – Termin buchen
+- `GET /api/health` – Live-Status von Server & PostgreSQL-Datenbank (inkl. Latenz)
+- `GET /api/stats` – Plattform-Kennzahlen
+- `POST /api/auth/register` · `POST /api/auth/login` · `POST /api/auth/logout` · `GET /api/auth/me`
+- `POST /api/auth/verify-email` · `POST /api/auth/forgot-password` · `POST /api/auth/reset-password`
+- `GET /api/deals` · `GET /api/studios` · `GET /api/studios/:id` · `POST /api/gemini/search`
+- `GET /api/favorites` · `POST /api/favorites/:dealId` · `DELETE /api/favorites/:dealId`
+- `GET /api/customer/bookings` · `POST /api/bookings` · `POST /api/bookings/:id` · `POST /api/reviews`
+- `GET /api/studios/me` · `POST /api/studios` · `GET /api/studio/deals` · `GET /api/studio/bookings` · `GET /api/studio/analytics`
+- `POST /api/deals` · `PUT /api/deals` · `DELETE /api/deals/:id` · `POST /api/deals/seed`
+- `GET /api/admin/overview` · `POST /api/admin/studios/:id`
