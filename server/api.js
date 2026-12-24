@@ -13,6 +13,8 @@ import {
   slugifyStudio,
 } from "./auth.js";
 import {
+  isEmailConfigured,
+  getEmailProviderName,
   sendVerificationEmail,
   sendPasswordResetEmail,
   sendBookingEmails,
@@ -365,7 +367,7 @@ export async function handleApiRequest({ method, rawPath, queryString = "", head
         features: {
           auth: "postgresql-jwt",
           aiSearch: Boolean(process.env.GEMINI_API_KEY),
-          email: process.env.RESEND_API_KEY ? "resend" : process.env.EMAIL_WEBHOOK_URL ? "webhook" : "console",
+          email: getEmailProviderName(),
         },
         timestamp: new Date().toISOString(),
       });
@@ -593,11 +595,10 @@ export async function handleApiRequest({ method, rawPath, queryString = "", head
       if (!checkRateLimit(`reset:${clientIp}`, 8)) {
         return json(429, { error: "Zu viele Anfragen. Bitte versuche es später erneut." });
       }
-      const emailConfigured = Boolean(process.env.RESEND_API_KEY || process.env.EMAIL_WEBHOOK_URL);
-      if (!emailConfigured) {
+      if (!isEmailConfigured()) {
         return json(503, {
           error:
-            "Der automatische E-Mail-Versand (RESEND_API_KEY) ist noch nicht eingerichtet. Ein Admin kann dir in der Admin-Zentrale sofort einen Reset-Link erzeugen – oder du änderst dein Passwort direkt eingeloggt im Kundenkonto.",
+            "Der automatische E-Mail-Versand (BREVO_API_KEY oder RESEND_API_KEY) ist noch nicht eingerichtet. Ein Admin kann dir in der Admin-Zentrale sofort einen Reset-Link erzeugen – oder du änderst dein Passwort direkt eingeloggt im Kundenkonto.",
         });
       }
 

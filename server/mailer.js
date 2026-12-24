@@ -1,21 +1,70 @@
 /**
  * E-Mail-Benachrichtigungsservice für LAST CALL
- * Unterstützt Resend API (ideal für Netlify & 24/7-Server) oder eigenen Webhook.
- * Ohne Provider-Key werden E-Mails sauber strukturiert ins Server-Log geschrieben.
+ * Unterstützt:
+ * 1. Brevo API (BREVO_API_KEY) – 300 E-Mails/Tag kostenlos, auch OHNE eigene Domain (mit verifizierter Gmail/Outlook-Adresse)
+ * 2. Resend API (RESEND_API_KEY) – ideal mit eigener Domain oder zum Testen mit onboarding@resend.dev
+ * 3. Eigener Webhook (EMAIL_WEBHOOK_URL)
+ * Ohne Provider-Key werden E-Mails strukturiert ins Server-Log geschrieben.
  */
 
 function getAppBaseUrl(fallbackOrigin = "") {
   return (process.env.APP_URL || fallbackOrigin || "https://lastcall.netlify.app").replace(/\/+$/, "");
 }
 
-function getFromAddress() {
-  return process.env.EMAIL_FROM || "LAST CALL <no-reply@lastcall.app>";
+function parseFromAddress(rawFrom) {
+  const value = String(rawFrom || "").trim();
+  const match = value.match(/^(.*)<([^>]+)>$/);
+  if (match) {
+    return { name: match[1].trim().replace(/^"|"$/g, "") || "LAST CALL", email: match[2].trim() };
+  }
+  return { name: "LAST CALL", email: value };
+}
+
+export function isEmailConfigured() {
+  return Boolean(process.env.BREVO_API_KEY || process.env.RESEND_API_KEY || process.env.EMAIL_WEBHOOK_URL);
+}
+
+export function getEmailProviderName() {
+  if (process.env.BREVO_API_KEY) return "brevo";
+  if (process.env.RESEND_API_KEY) return "resend";
+  if (process.env.EMAIL_WEBHOOK_URL) return "webhook";
+  return "console";
 }
 
 export async function sendEmail({ to, subject, html, text }) {
   if (!to) return { sent: false, mode: "skipped" };
 
+  if (process.env.BREVO_API_KEY) {
+    const sender = parseFromAddress(process.env.EMAIL_FROM || process.env.ADMIN_EMAIL || "no-reply@lastcall.app");
+    try {
+      const response = await fetch("https://api.brevo.com/v3/smtp/email", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "api-key": process.env.BREVO_API_KEY,
+        },
+        body: JSON.stringify({
+          sender: { name: sender.name, email: sender.email },
+          to: [{ email: to }],
+          subject,
+          htmlContent: html,
+          textContent: text,
+        }),
+      });
+      if (!response.ok) {
+        const errText = await response.text().catch(() => "");
+        console.error("[Mailer Brevo Error]", response.status, errText);
+        return { sent: false, mode: "brevo", error: errText };
+      }
+      return { sent: true, mode: "brevo" };
+    } catch (error) {
+      console.error("[Mailer Brevo Exception]", error.message);
+      return { sent: false, mode: "brevo", error: error.message };
+    }
+  }
+
   if (process.env.RESEND_API_KEY) {
+    const from = process.env.EMAIL_FROM || "LAST CALL <onboarding@resend.dev>";
     try {
       const response = await fetch("https://api.resend.com/emails", {
         method: "POST",
@@ -24,7 +73,7 @@ export async function sendEmail({ to, subject, html, text }) {
           authorization: `Bearer ${process.env.RESEND_API_KEY}`,
         },
         body: JSON.stringify({
-          from: getFromAddress(),
+          from,
           to: [to],
           subject,
           html,
@@ -48,7 +97,13 @@ export async function sendEmail({ to, subject, html, text }) {
       const response = await fetch(process.env.EMAIL_WEBHOOK_URL, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ from: getFromAddress(), to, subject, html, text }),
+        body: JSON.stringify({
+          from: process.env.EMAIL_FROM || "LAST CALL <onboarding@resend.dev>",
+          to,
+          subject,
+          html,
+          text,
+        }),
       });
       return { sent: response.ok, mode: "webhook" };
     } catch (error) {
