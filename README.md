@@ -34,11 +34,12 @@ Läuft mit **eigenständiger PostgreSQL-Datenbank** und **eingebauter Authentifi
 
 ### 1. Kostenlose PostgreSQL-Datenbank bei Neon anlegen
 1. Kostenloses Projekt auf [neon.tech](https://neon.tech) anlegen.
-2. Im Neon SQL-Editor den Inhalt von `database/schema.sql` einmalig ausführen (legt alle Tabellen & Indizes an).
-3. Den `DATABASE_URL` Verbindungsstring kopieren (`postgresql://...`).
+2. Den `DATABASE_URL` Verbindungsstring kopieren (`postgresql://...`).
+
+Die Tabellen & Indizes legt jeder Netlify-Deploy automatisch an (`npm run migrate` im Build-Command). Bereits angewendete Migrationen werden übersprungen. Achtung: Auch Deploy Previews nutzen die in `DATABASE_URL` eingetragene Datenbank.
 
 ### 2. Netlify verbinden & Umgebungsvariablen setzen
-Das GitHub-Repository in Netlify importieren (Build-Command `npm run build` und Publish-Dir `dist` sind bereits in `netlify.toml` konfiguriert).
+Das GitHub-Repository in Netlify importieren (Build-Command und Publish-Dir `dist` sind bereits in `netlify.toml` konfiguriert).
 
 Unter **Netlify → Site configuration → Environment variables** eintragen:
 
