@@ -3,7 +3,7 @@ import path from "node:path";
 import { readFile, stat } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { handleApiRequest, expirePastDeals } from "./api.js";
-import { closeDb, resolveDriver } from "./db.js";
+import { closeDb, resolveDriver, getDatabaseUrl } from "./db.js";
 import { runMigrations } from "../scripts/migrate.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -89,7 +89,7 @@ async function serveStatic(req, res, pathname) {
 }
 
 async function bootstrap() {
-  if (process.env.AUTO_MIGRATE === "true" && process.env.DATABASE_URL) {
+  if (process.env.AUTO_MIGRATE === "true" && getDatabaseUrl()) {
     console.info("[LAST CALL Server] AUTO_MIGRATE aktiv – prüfe Datenbank-Migrationen...");
     await runMigrations();
   }
@@ -133,7 +133,7 @@ async function bootstrap() {
 
   // Hintergrund-Job für 24/7-Betrieb: abgelaufene Termine alle 5 Minuten aufräumen
   const cleanupTimer = setInterval(() => {
-    if (process.env.DATABASE_URL) {
+    if (getDatabaseUrl()) {
       expirePastDeals();
     }
   }, 5 * 60 * 1000);

@@ -1,13 +1,13 @@
 import path from "node:path";
 import { readdir, readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
-import { query, execScript, closeDb, resolveDriver } from "../server/db.js";
+import { query, execScript, closeDb, resolveDriver, getDatabaseUrl } from "../server/db.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const MIGRATIONS_DIR = path.resolve(__dirname, "../database/migrations");
 
 export async function runMigrations() {
-  if (!process.env.DATABASE_URL) {
+  if (!getDatabaseUrl()) {
     throw new Error("DATABASE_URL muss gesetzt sein, um Migrationen auszuführen.");
   }
 

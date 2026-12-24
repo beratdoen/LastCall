@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import { promisify } from "node:util";
+import { getDatabaseUrl } from "./db.js";
 
 const scryptAsync = promisify(crypto.scrypt);
 
@@ -13,13 +14,14 @@ function getAuthSecret() {
   if (process.env.AUTH_SECRET && process.env.AUTH_SECRET.length >= 16) {
     return process.env.AUTH_SECRET;
   }
-  if (process.env.DATABASE_URL) {
+  const dbUrl = getDatabaseUrl();
+  if (dbUrl) {
     // Deterministischer Fallback auf Netlify/Server, falls AUTH_SECRET beim Erststart vergessen wurde
     if (!warnedEphemeralSecret) {
       warnedEphemeralSecret = true;
       console.warn("[LAST CALL Auth] Hinweis: Bitte setze AUTH_SECRET (mind. 32 Zeichen) in den Umgebungsvariablen.");
     }
-    return crypto.createHash("sha256").update(`lastcall-auth:${process.env.DATABASE_URL}`).digest("hex");
+    return crypto.createHash("sha256").update(`lastcall-auth:${dbUrl}`).digest("hex");
   }
   if (!fallbackSecret) {
     fallbackSecret = crypto.randomBytes(32).toString("hex");
