@@ -1,5 +1,5 @@
 /* ==========================================================================
-   LAST CALL v2.0 – Supabase Live-DB, Auth, E-Mail-Bestätigung & Studio-Portal
+   LAST CALL v2.0 – Neon Live-DB, Supabase-Auth, Gemini & Studio-Portal
    ========================================================================== */
 
 const SUPABASE_URL = "https://ofpdadjdznnyfynjwkzx.supabase.co";
@@ -8,6 +8,24 @@ const SUPABASE_ANON_KEY = "sb_publishable_2urIsohnljLQdtPHikZqmQ_IkxNvSvu";
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 const FAVORITES_KEY = "lastcall_favorites_v2";
+
+async function apiFetch(path, options = {}) {
+  const headers = { "Content-Type": "application/json", ...(options.headers || {}) };
+
+  if (options.auth !== false) {
+    const { data } = await db.auth.getSession();
+    if (data.session?.access_token) {
+      headers.Authorization = `Bearer ${data.session.access_token}`;
+    }
+  }
+
+  const response = await fetch(`/api/${path}`, { ...options, headers });
+  const result = await response.json().catch(() => ({ error: "Serverantwort ist ungültig." }));
+  if (!response.ok) {
+    throw new Error(result.error || "Die Aktion konnte nicht ausgeführt werden.");
+  }
+  return result;
+}
 
 function loadSavedFavorites() {
   try {
@@ -163,8 +181,10 @@ const state = {
   showcaseDeals: buildShowcaseDeals(),
   showShowcaseOverlay: false,
   customerBookings: [],
+  customerBookingsError: "",
   studioDeals: [],
   studioBookings: [],
+  studioDataError: "",
   favorites: loadSavedFavorites(),
   onlyFavorites: false,
   activeFilter: "Alle",
@@ -300,6 +320,44 @@ function bindUIEvents() {
     renderDeals();
   });
 
+  document.getElementById("aiSearchBtn")?.addEventListener("click", async () => {
+    const query = document.getElementById("searchInput").value.trim();
+    if (!query) {
+      showToast("Beschreibe zuerst, welchen Beauty-Termin du suchst.", "info");
+      return;
+    }
+
+    const button = document.getElementById("aiSearchBtn");
+    button.disabled = true;
+    button.textContent = "KI denkt...";
+    try {
+      const result = await apiFetch("gemini/search", {
+        auth: false,
+        method: "POST",
+        body: JSON.stringify({ query }),
+      });
+      if (result.category) {
+        state.activeFilter = result.category;
+        document.querySelectorAll(".filter-pill").forEach((pill) => {
+          pill.classList.toggle("active", pill.dataset.filter === result.category);
+        });
+      }
+      if (result.time) {
+        state.timeFilter = result.time;
+        document.getElementById("timeFilterSelect").value = result.time;
+      }
+      state.searchQuery = String(result.keyword || query).toLowerCase();
+      document.getElementById("searchInput").value = result.keyword || query;
+      renderDeals();
+      showToast("KI-Suche angewendet.", "success");
+    } catch (error) {
+      showToast(error.message, "error");
+    } finally {
+      button.disabled = false;
+      button.textContent = "KI-Suche";
+    }
+  });
+
   document.getElementById("timeFilterSelect").addEventListener("change", (e) => {
     state.timeFilter = e.target.value;
     renderDeals();
@@ -369,19 +427,19 @@ async function handleSessionChange(session) {
   state.studio = null;
 
   if (state.user) {
-    const { data: profile } = await db
-      .from("profiles")
-      .select("*")
-      .eq("id", state.user.id)
-      .maybeSingle();
-
-    state.profile = profile || {
-      id: state.user.id,
-      full_name: state.user.user_metadata?.full_name || state.user.email,
-      email: state.user.email,
-      phone: state.user.user_metadata?.phone || "",
-      role: state.user.user_metadata?.role || "customer",
-    };
+    try {
+      const profileResult = await apiFetch("profiles/me");
+      state.profile = profileResult.data;
+    } catch (error) {
+      showToast(`Profil konnte nicht aus Neon geladen werden: ${error.message}`, "error");
+      state.profile = {
+        id: state.user.id,
+        full_name: state.user.user_metadata?.full_name || state.user.email,
+        email: state.user.email,
+        phone: state.user.user_metadata?.phone || "",
+        role: state.user.user_metadata?.role || "customer",
+      };
+    }
 
     if (state.profile.role === "studio") {
       await loadStudioData();
@@ -497,17 +555,12 @@ async function handlePasswordReset(e) {
 
 /* --- Öffentliche Termine laden & rendern --- */
 async function loadPublicDeals() {
-  const { data, error } = await db
-    .from("deals")
-    .select("*, studios(studio_name, city, address, phone, instagram, description)")
-    .eq("status", "frei")
-    .order("appointment_time", { ascending: true });
-
-  if (error) {
+  try {
+    const result = await apiFetch("deals", { auth: false });
+    state.liveDeals = result.data || [];
+  } catch (error) {
     showToast("Live-Datenbank nicht erreichbar – zeige Vorschau-Termine.", "info");
     state.liveDeals = [];
-  } else {
-    state.liveDeals = data || [];
   }
 
   const banner = document.getElementById("showcaseBanner");
@@ -593,7 +646,7 @@ function renderDeals() {
     ? "Beispiel-Vorschau"
     : state.showShowcaseOverlay
       ? "Live + Beispiele"
-      : "Live aus Supabase";
+      : "Live aus Neon";
 
   meta.textContent = `${list.length} von ${source.length} Terminen angezeigt (${modeLabel})${state.onlyFavorites ? " · Merkliste aktiv" : ""}`;
 
@@ -686,14 +739,17 @@ async function handleBookingSubmit(e) {
   const email = document.getElementById("bookEmail").value.trim();
   const phone = document.getElementById("bookPhone").value.trim();
 
-  const { error } = await db.rpc("book_deal", {
-    p_deal_id: state.selectedDeal.id,
-    p_customer_name: name,
-    p_customer_email: email,
-    p_customer_phone: phone,
-  });
-
-  if (error) {
+  try {
+    await apiFetch("bookings", {
+      method: "POST",
+      body: JSON.stringify({
+        deal_id: state.selectedDeal.id,
+        name,
+        email,
+        phone,
+      }),
+    });
+  } catch (error) {
     showToast("Buchung nicht möglich: " + error.message, "error");
     return;
   }
@@ -705,18 +761,23 @@ async function handleBookingSubmit(e) {
 
 async function loadCustomerBookings() {
   if (!state.user) return;
-  const { data } = await db
-    .from("bookings")
-    .select("*, deals(title, appointment_time, duration_min, category), studios(studio_name, city, address, phone)")
-    .eq("customer_id", state.user.id)
-    .order("created_at", { ascending: false });
-
-  state.customerBookings = data || [];
+  state.customerBookingsError = "";
+  try {
+    const result = await apiFetch("customer/bookings");
+    state.customerBookings = result.data || [];
+  } catch (error) {
+    state.customerBookings = [];
+    state.customerBookingsError = error.message;
+  }
   renderCustomerBookings();
 }
 
 function renderCustomerBookings() {
   const list = document.getElementById("customerBookingsList");
+  if (state.customerBookingsError) {
+    list.innerHTML = `<div class="empty-state"><p>Buchungen konnten nicht geladen werden: ${escapeHtml(state.customerBookingsError)}</p><button type="button" class="btn btn-outline btn-sm" onclick="LC.refreshAll()">Erneut versuchen</button></div>`;
+    return;
+  }
   if (state.customerBookings.length === 0) {
     list.innerHTML = `<div class="empty-state"><p>Du hast noch keine Beauty-Termine gebucht. Stöbere oben durch die freien Slots!</p></div>`;
     return;
@@ -745,13 +806,17 @@ function renderCustomerBookings() {
 async function loadStudioData() {
   if (!state.user) return;
 
-  const { data: studio } = await db
-    .from("studios")
-    .select("*")
-    .eq("owner_id", state.user.id)
-    .maybeSingle();
-
-  state.studio = studio || null;
+  let studio = null;
+  try {
+    const result = await apiFetch("studios/me");
+    studio = result.data;
+  } catch (error) {
+    state.studioDataError = error.message;
+    showToast(`Studio-Daten konnten nicht geladen werden: ${error.message}`, "error");
+    return;
+  }
+  state.studioDataError = "";
+  state.studio = studio;
   const alertEl = document.getElementById("studioMissingProfileAlert");
   const submitBtn = document.getElementById("dealSubmitBtn");
 
@@ -777,20 +842,19 @@ async function loadStudioData() {
   document.getElementById("profDesc").value = state.studio.description || "";
   renderStudioProfilePreview();
 
-  const { data: studioDeals } = await db
-    .from("deals")
-    .select("*")
-    .eq("studio_id", state.studio.id)
-    .order("appointment_time", { ascending: true });
-
-  const { data: studioBookings } = await db
-    .from("bookings")
-    .select("*, deals(title, appointment_time)")
-    .eq("studio_id", state.studio.id)
-    .order("created_at", { ascending: false });
-
-  state.studioDeals = studioDeals || [];
-  state.studioBookings = studioBookings || [];
+  try {
+    const [dealsResult, bookingsResult] = await Promise.all([
+      apiFetch("studio/deals"),
+      apiFetch("studio/bookings"),
+    ]);
+    state.studioDeals = dealsResult.data || [];
+    state.studioBookings = bookingsResult.data || [];
+  } catch (error) {
+    state.studioDeals = [];
+    state.studioBookings = [];
+    state.studioDataError = error.message;
+    showToast(`Studio-Daten konnten nicht geladen werden: ${error.message}`, "error");
+  }
   renderStudioDashboard();
 }
 
@@ -828,7 +892,9 @@ function renderStudioDashboard() {
   document.getElementById("kpiCommission").textContent = formatEuro(totalCommission);
 
   const dealsList = document.getElementById("studioDealsList");
-  dealsList.innerHTML = deals.length === 0
+  dealsList.innerHTML = state.studioDataError
+    ? `<div class="empty-state"><p>Studio-Daten konnten nicht geladen werden: ${escapeHtml(state.studioDataError)}</p><button type="button" class="btn btn-outline btn-sm" onclick="LC.refreshAll()">Erneut versuchen</button></div>`
+    : deals.length === 0
     ? `<div class="empty-state"><p>Noch keine Termine angelegt. Nutze oben eine Schnellvorlage oder lade 3 Beispiel-Termine in deine Datenbank.</p></div>`
     : deals.map((d) => `
       <div class="list-row">
@@ -848,7 +914,9 @@ function renderStudioDashboard() {
     `).join("");
 
   const bookingsList = document.getElementById("studioBookingsList");
-  bookingsList.innerHTML = bookings.length === 0
+  bookingsList.innerHTML = state.studioDataError
+    ? `<div class="empty-state"><p>Buchungen konnten nicht geladen werden.</p></div>`
+    : bookings.length === 0
     ? `<div class="empty-state"><p>Noch keine Kundenbuchungen eingegangen.</p></div>`
     : bookings.map((b) => `
       <div class="list-row">
@@ -886,11 +954,12 @@ async function handleSaveStudioProfile(e) {
     description: document.getElementById("profDesc").value.trim(),
   };
 
-  const { error } = await db
-    .from("studios")
-    .upsert(payload, { onConflict: "owner_id" });
-
-  if (error) {
+  try {
+    await apiFetch("studios", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  } catch (error) {
     showToast("Speichern fehlgeschlagen: " + error.message, "error");
     return;
   }
@@ -920,14 +989,12 @@ async function handleSaveDeal(e) {
     is_last_minute: document.getElementById("dealLastMinute").checked,
   };
 
-  let error = null;
-  if (editId) {
-    ({ error } = await db.from("deals").update(payload).eq("id", editId));
-  } else {
-    ({ error } = await db.from("deals").insert({ ...payload, status: "frei" }));
-  }
-
-  if (error) {
+  try {
+    await apiFetch("deals", {
+      method: editId ? "PUT" : "POST",
+      body: JSON.stringify(editId ? { ...payload, id: editId } : payload),
+    });
+  } catch (error) {
     showToast("Termin konnte nicht gespeichert werden: " + error.message, "error");
     return;
   }
@@ -1026,56 +1093,15 @@ window.LC = {
     showToast("Vorlage übernommen – prüfe Uhrzeit und klicke auf Veröffentlichen.", "info");
   },
 
-  async seedDemoDealsToSupabase() {
+  async seedDemoDealsToDatabase() {
     if (!state.studio) {
       showToast("Bitte lege zuerst dein Studio-Profil an.", "error");
       return;
     }
 
-    const demoRows = [
-      {
-        studio_id: state.studio.id,
-        owner_id: state.user.id,
-        category: "Nägel",
-        title: "Gel-Nägel Refill inkl. Shellac",
-        description: "Kurzfristig frei gewordener Nachmittagstermin.",
-        appointment_time: futureIso(4),
-        duration_min: 60,
-        old_price: 59,
-        new_price: 39,
-        is_last_minute: true,
-        status: "frei",
-      },
-      {
-        studio_id: state.studio.id,
-        owner_id: state.user.id,
-        category: "Wimpern",
-        title: "Lash Lifting + Färben",
-        description: "Inklusive pflegendem Keratin-Boost.",
-        appointment_time: futureIso(24),
-        duration_min: 50,
-        old_price: 65,
-        new_price: 45,
-        is_last_minute: true,
-        status: "frei",
-      },
-      {
-        studio_id: state.studio.id,
-        owner_id: state.user.id,
-        category: "Hautpflege",
-        title: "Hydra-Glow Express-Behandlung",
-        description: "Frischekick & Tiefenreinigung für strahlende Haut.",
-        appointment_time: futureIso(29),
-        duration_min: 60,
-        old_price: 89,
-        new_price: 64,
-        is_last_minute: false,
-        status: "frei",
-      },
-    ];
-
-    const { error } = await db.from("deals").insert(demoRows);
-    if (error) {
+    try {
+      await apiFetch("deals/seed", { method: "POST", body: "{}" });
+    } catch (error) {
       showToast("Fehler beim Einfügen: " + error.message, "error");
       return;
     }
@@ -1118,9 +1144,10 @@ window.LC = {
     if (!deal || !state.studio) return;
 
     const nextDayIso = new Date(new Date(deal.appointment_time).getTime() + 86400000).toISOString();
-    const { error } = await db.from("deals").insert({
-      studio_id: state.studio.id,
-      owner_id: state.user.id,
+    try {
+      await apiFetch("deals", {
+        method: "POST",
+        body: JSON.stringify({
       category: deal.category,
       title: deal.title,
       description: deal.description,
@@ -1129,10 +1156,9 @@ window.LC = {
       old_price: deal.old_price,
       new_price: deal.new_price,
       is_last_minute: deal.is_last_minute,
-      status: "frei",
-    });
-
-    if (error) {
+        }),
+      });
+    } catch (error) {
       showToast("Kopieren fehlgeschlagen: " + error.message, "error");
       return;
     }
@@ -1229,8 +1255,12 @@ window.LC = {
 
   async cancelBooking(bookingId) {
     if (!confirm("Diesen Termin wirklich stornieren?")) return;
-    const { error } = await db.rpc("cancel_booking", { p_booking_id: bookingId });
-    if (error) {
+    try {
+      await apiFetch(`bookings/${bookingId}`, {
+        method: "POST",
+        body: JSON.stringify({ action: "cancel" }),
+      });
+    } catch (error) {
       showToast("Stornierung fehlgeschlagen: " + error.message, "error");
       return;
     }
@@ -1240,8 +1270,9 @@ window.LC = {
 
   async deleteDeal(dealId) {
     if (!confirm("Diesen freien Termin endgültig löschen?")) return;
-    const { error } = await db.from("deals").delete().eq("id", dealId);
-    if (error) {
+    try {
+      await apiFetch(`deals/${dealId}`, { method: "DELETE" });
+    } catch (error) {
       showToast("Löschen fehlgeschlagen: " + error.message, "error");
       return;
     }
@@ -1250,8 +1281,12 @@ window.LC = {
   },
 
   async setBookingStatus(bookingId, status) {
-    const { error } = await db.from("bookings").update({ status }).eq("id", bookingId);
-    if (error) {
+    try {
+      await apiFetch(`bookings/${bookingId}`, {
+        method: "POST",
+        body: JSON.stringify({ action: "status", status }),
+      });
+    } catch (error) {
       showToast("Status konnte nicht geändert werden: " + error.message, "error");
       return;
     }
@@ -1342,22 +1377,31 @@ window.LC = {
     const content = document.getElementById("legalContent");
 
     if (type === "impressum") {
-      title.textContent = "Impressum (Vorlage – vor Go-Live ausfüllen)";
+      title.textContent = "Impressum – Entwurf";
       content.innerHTML = `
-        <p><strong>LAST CALL</strong> – Online-Buchungsplattform für Beauty-Dienstleistungen</p>
-        <p>Bitte ergänze vor dem öffentlichen Start deinen Firmennamen / Inhaber, Anschrift, Kontakt-E-Mail, Telefonnummer, Gewerbebehörde und WKO-Mitgliedschaft gemäß österreichischem ECG/UGB.</p>
+        <p><strong>LAST CALL</strong> ist eine geplante Online-Plattform zur Vermittlung kurzfristig verfügbarer Beauty-Termine.</p>
+        <p><strong>Geplante Rechtsform:</strong> GmbH. Die Gesellschaftsgründung und Eintragung sind noch vor dem kommerziellen Plattformstart abzuschließen.</p>
+        <p><strong>Rechtsträger:</strong> [Firmenname nach Gründung]<br />
+        <strong>Vertretungsbefugte Person:</strong> [wird vor Veröffentlichung ergänzt]<br />
+        <strong>Geschäftsanschrift:</strong> [wird vor Veröffentlichung ergänzt]<br />
+        <strong>Kontakt:</strong> [geschäftliche E-Mail und Telefonnummer ergänzen]<br />
+        <strong>Firmenbuch / UID / zuständige Behörde:</strong> [Angaben nach Gründung und Gewerbeanmeldung ergänzen]</p>
+        <p><strong>Hinweis:</strong> Dieses Impressum ist ein Arbeitsentwurf und nicht vollständig. Vor dem öffentlichen Geschäftsbetrieb müssen die tatsächlichen Unternehmensdaten eingetragen und die Angaben rechtlich geprüft werden.</p>
       `;
     } else if (type === "datenschutz") {
-      title.textContent = "Datenschutzerklärung (DSGVO)";
+      title.textContent = "Datenschutz – Entwurf";
       content.innerHTML = `
-        <p>Wir verarbeiten personenbezogene Daten (Name, E-Mail-Adresse, Telefonnummer sowie Buchungsdetails) ausschließlich zur Kontoverwaltung und Vermittlung der gebuchten Beauty-Termine an das jeweilige Partner-Studio (Art. 6 Abs. 1 lit. b DSGVO).</p>
-        <p>Die Website wird über Netlify ausgeliefert; die Datenbank läuft auf Supabase in der Region EU-Frankfurt. Du hast jederzeit das Recht auf Auskunft, Berichtigung und Löschung deiner Daten.</p>
+        <p>Diese Datenschutzhinweise sind ein Entwurf für die geplante Plattform LAST CALL. Verantwortliche Stelle, Kontakt und Aufbewahrungsfristen müssen vor dem Produktivstart ergänzt und rechtlich geprüft werden.</p>
+        <p><strong>Geplante Datenverarbeitung:</strong> Konto- und Profildaten (Name, E-Mail-Adresse und gegebenenfalls Telefonnummer), Studioangaben sowie Termin- und Buchungsdaten zur Bereitstellung der Plattform und Abwicklung von Reservierungen.</p>
+        <p><strong>Geplante technische Anbieter:</strong> Supabase Auth für die Anmeldung, Neon für die Anwendungsdatenbank und Netlify für Hosting und Server-Funktionen. Die konkreten Hosting-Regionen, Auftragsverarbeitungsverträge, Speicherfristen und etwaige Drittlandübermittlungen sind vor dem Start anhand der tatsächlich gewählten Kontoeinstellungen zu prüfen.</p>
+        <p>Betroffenenrechte, zuständige Aufsichtsbehörde, Kontakt für Datenschutzanfragen und Informationen zu lokalen Speicherungen (z. B. Merkliste und Darstellungseinstellungen) müssen in der endgültigen Erklärung vollständig beschrieben werden.</p>
       `;
     } else {
-      title.textContent = "AGB & Stornierungsbedingungen";
+      title.textContent = "AGB & Stornierung – Entwurf";
       content.innerHTML = `
-        <p><strong>Vermittlung:</strong> LAST CALL vermittelt freie und vergünstigte Beauty-Termine zwischen Kunden und teilnehmenden Partner-Studios. Der Behandlungsvertrag kommt direkt mit dem jeweiligen Studio zustande; die Bezahlung erfolgt vor Ort.</p>
-        <p><strong>Storno &amp; Rücktrittsrecht:</strong> Bitte lass die genauen Rücktritts- und Stornierungsregeln für online gebuchte Beauty-Dienstleistungen vor dem regulären Start kurz mit der WKO bzw. rechtlich abklären.</p>
+        <p>Diese Nutzungsbedingungen sind noch nicht final und begründen kein verbindliches Angebot. Vermittlungsmodell, Vertragspartner, Preise und Gebühren müssen vor dem Start eindeutig festgelegt werden.</p>
+        <p><strong>Geplantes Modell:</strong> LAST CALL soll freie Beauty-Termine zwischen Kund:innen und teilnehmenden Studios vermitteln. Die konkreten Buchungs-, Zahlungs-, Stornierungs- und Provisionsbedingungen sind noch zu prüfen und zu ergänzen.</p>
+        <p><strong>Vor Produktivstart:</strong> Rechtliche Prüfung der Verbraucherinformationen, Rücktrittsrechte, Stornoregeln und Studiovereinbarungen; anschließend müssen diese Entwürfe durch vollständige, verbindliche Bedingungen ersetzt werden.</p>
       `;
     }
 

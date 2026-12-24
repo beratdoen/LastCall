@@ -4,6 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>LAST CALL – Beauty-Termine &amp; Last-Minute-Deals</title>
+  <meta name="description" content="Entdecke kurzfristig freie Beauty-Termine und Last-Minute-Angebote für Nägel, Wimpern und Hautpflege. LAST CALL bringt Studios und spontane Kund:innen zusammen." />
+  <meta name="theme-color" content="#000000" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="LAST CALL – Spontane Beauty-Termine" />
+  <meta property="og:description" content="Freie Beauty-Slots entdecken, Angebote vergleichen und direkt beim Studio reservieren." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -17,7 +22,7 @@
 
   <!-- Top-Hinweis bei Vorschau-Terminen -->
   <div id="showcaseBanner" class="top-banner hidden">
-    <span><strong>Vorschau-Termine aktiv:</strong> Aktuell sind noch keine echten Studio-Termine in deiner Datenbank gespeichert – deshalb werden realistische Beispiel-Termine angezeigt.</span>
+    <span><strong>Demo-Ansicht:</strong> Die angezeigten Beispielangebote sind keine echten oder buchbaren Termine. Live-Angebote folgen zum Plattformstart.</span>
     <button type="button" class="banner-action" onclick="LC.openAuthModal('register', 'studio')">Erstes Studio anlegen</button>
   </div>
 
@@ -76,7 +81,7 @@
       </h1>
 
       <p class="hero-sub">
-        Ein Kunde sagt kurzfristig ab, du sicherst dir den freien Platz mit bis zu 40 % Rabatt.
+        Ein Termin wird kurzfristig frei? Entdecke reduzierte Beauty-Slots in deiner Nähe.
         Direkt online reservieren – bequem und ohne Vorkasse vor Ort im Studio bezahlen.
       </p>
 
@@ -107,6 +112,7 @@
         </div>
 
         <a href="#termine" class="btn btn-primary btn-lg search-cta">Termine anzeigen</a>
+        <button type="button" id="aiSearchBtn" class="btn btn-outline btn-lg ai-search-cta">KI-Suche</button>
       </div>
 
       <!-- Hero Kennzahlen -->
@@ -324,7 +330,7 @@
 
             <div class="form-actions-row">
               <button type="submit" id="dealSubmitBtn" class="btn btn-primary">Termin sofort live schalten</button>
-              <button type="button" class="btn btn-outline btn-sm" onclick="LC.seedDemoDealsToSupabase()">+ 3 Beispiel-Termine in meine Datenbank laden</button>
+              <button type="button" class="btn btn-outline btn-sm" onclick="LC.seedDemoDealsToDatabase()">+ 3 Beispiel-Termine in meine Datenbank laden</button>
             </div>
           </form>
         </div>
@@ -508,12 +514,13 @@
           <span class="brand-mark">LC</span>
           <span class="brand-text">LAST <em>CALL</em></span>
         </div>
-        <p class="footer-copy">Deine Online-Buchungsplattform für Beauty-Termine &amp; spontane Last-Minute-Deals.</p>
+        <p class="footer-copy">Deine Plattform für spontane Beauty-Termine &amp; Last-Minute-Angebote.</p>
+        <p class="footer-status"><span class="pulse-dot"></span> Projekt in Vorbereitung · GmbH-Gründung geplant</p>
       </div>
       <div class="footer-links">
-        <button type="button" onclick="LC.openLegal('impressum')">Impressum</button>
-        <button type="button" onclick="LC.openLegal('datenschutz')">Datenschutz (DSGVO)</button>
-        <button type="button" onclick="LC.openLegal('agb')">AGB &amp; Stornierung</button>
+        <button type="button" onclick="LC.openLegal('impressum')">Impressum (Entwurf)</button>
+        <button type="button" onclick="LC.openLegal('datenschutz')">Datenschutz (Entwurf)</button>
+        <button type="button" onclick="LC.openLegal('agb')">AGB &amp; Storno (Entwurf)</button>
       </div>
     </div>
   </footer>
