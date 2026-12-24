@@ -593,6 +593,14 @@ export async function handleApiRequest({ method, rawPath, queryString = "", head
       if (!checkRateLimit(`reset:${clientIp}`, 8)) {
         return json(429, { error: "Zu viele Anfragen. Bitte versuche es später erneut." });
       }
+      const emailConfigured = Boolean(process.env.RESEND_API_KEY || process.env.EMAIL_WEBHOOK_URL);
+      if (!emailConfigured) {
+        return json(503, {
+          error:
+            "Der automatische E-Mail-Versand (RESEND_API_KEY) ist noch nicht eingerichtet. Ein Admin kann dir in der Admin-Zentrale sofort einen Reset-Link erzeugen – oder du änderst dein Passwort direkt eingeloggt im Kundenkonto.",
+        });
+      }
+
       const email = String(body.email || "").trim().toLowerCase();
       if (EMAIL_RE.test(email)) {
         const resetToken = generateRandomToken();
@@ -660,6 +668,22 @@ export async function handleApiRequest({ method, rawPath, queryString = "", head
         [fullName, phone, user.id],
       );
       return json(200, { data: sanitizeUser(rows[0]) });
+    }
+
+    if (path === "auth/change-password" && method === "POST") {
+      const currentPassword = String(body.current_password || "");
+      const newPassword = String(body.new_password || "");
+      if (newPassword.length < 8 || newPassword.length > 128) {
+        return json(400, { error: "Das neue Passwort muss mindestens 8 Zeichen lang sein." });
+      }
+      const rows = await query("select password_hash from users where id = $1 limit 1", [user.id]);
+      if (!rows[0] || !(await verifyPassword(currentPassword, rows[0].password_hash))) {
+        return json(401, { error: "Dein aktuelles Passwort ist nicht korrekt." });
+      }
+      const newHash = await hashPassword(newPassword);
+      await query("update users set password_hash = $1, updated_at = now() where id = $2", [newHash, user.id]);
+      await logAudit(user.id, "user.password_change", "user", user.id);
+      return json(200, { data: { updated: true } });
     }
 
     // 6. Serverseitige Merkliste (Favoriten)
@@ -1180,7 +1204,7 @@ export async function handleApiRequest({ method, rawPath, queryString = "", head
       }
 
       if (path === "admin/overview" && method === "GET") {
-        const [summaryRows, studios, recentBookings, recentLogs] = await Promise.all([
+        const [summaryRows, studios, users, recentBookings, recentLogs] = await Promise.all([
           query(`
             select
               (select count(*)::int from users) as total_users,
@@ -1201,6 +1225,12 @@ export async function handleApiRequest({ method, rawPath, queryString = "", head
             left join bookings b on b.studio_id = s.id
             group by s.id, u.email, u.full_name
             order by s.created_at desc
+            limit 100
+          `),
+          query(`
+            select id, email, full_name, phone, role, is_active, last_login_at, created_at
+            from users
+            order by created_at desc
             limit 100
           `),
           query(`
@@ -1225,10 +1255,29 @@ export async function handleApiRequest({ method, rawPath, queryString = "", head
           data: {
             summary: summaryRows[0],
             studios,
+            users,
             recentBookings,
             recentLogs,
           },
         });
+      }
+
+      if (path.startsWith("admin/users/") && path.endsWith("/reset-link") && method === "POST") {
+        const targetUserId = path.slice("admin/users/".length, -"/reset-link".length);
+        if (!UUID_RE.test(targetUserId)) return json(400, { error: "Ungültige Nutzer-ID." });
+        const resetToken = generateRandomToken();
+        const rows = await query(
+          `update users
+           set reset_token_hash = $1, reset_token_expires = now() + interval '60 minutes', updated_at = now()
+           where id = $2
+           returning id, email`,
+          [resetToken.hash, targetUserId],
+        );
+        if (!rows[0]) return json(404, { error: "Nutzer nicht gefunden." });
+        const base = (process.env.APP_URL || origin).replace(/\/+$/, "");
+        const resetUrl = `${base}/?reset_token=${encodeURIComponent(resetToken.raw)}`;
+        await logAudit(user.id, "admin.user.reset_link", "user", targetUserId);
+        return json(200, { data: { email: rows[0].email, reset_url: resetUrl } });
       }
 
       if (path.startsWith("admin/studios/") && method === "POST") {

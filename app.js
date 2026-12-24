@@ -536,6 +536,7 @@ function bindUIEvents() {
   document.getElementById("registerForm").addEventListener("submit", handleRegister);
   document.getElementById("resetForm").addEventListener("submit", handlePasswordReset);
   document.getElementById("newPasswordForm").addEventListener("submit", handleNewPasswordSubmit);
+  document.getElementById("changePasswordForm").addEventListener("submit", handleChangePasswordSubmit);
   document.getElementById("bookingForm").addEventListener("submit", handleBookingSubmit);
   document.getElementById("studioProfileForm").addEventListener("submit", handleSaveStudioProfile);
   document.getElementById("createDealForm").addEventListener("submit", handleSaveDeal);
@@ -758,6 +759,24 @@ async function handleNewPasswordSubmit(e) {
     LC.closeModals();
     await applyLoggedInUser(res.data?.user);
     showToast("Passwort erfolgreich geändert! Du bist jetzt eingeloggt.", "success");
+  } catch (error) {
+    showToast(error.message, "error");
+  }
+}
+
+async function handleChangePasswordSubmit(e) {
+  e.preventDefault();
+  const currentPassword = document.getElementById("currentPasswordInput").value;
+  const newPassword = document.getElementById("nextPasswordInput").value;
+
+  try {
+    await apiFetch("auth/change-password", {
+      method: "POST",
+      body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }),
+    });
+    e.target.reset();
+    LC.closeModals();
+    showToast("Dein Passwort wurde erfolgreich geändert!", "success");
   } catch (error) {
     showToast(error.message, "error");
   }
@@ -1263,7 +1282,7 @@ async function loadAdminData() {
 
 function renderAdminDashboard() {
   if (!state.adminData) return;
-  const { summary, studios, recentBookings, recentLogs } = state.adminData;
+  const { summary, studios, users = [], recentBookings, recentLogs } = state.adminData;
 
   document.getElementById("adminKpiUsers").textContent = summary.total_users;
   document.getElementById("adminKpiStudios").textContent = `${summary.total_studios} (${summary.verified_studios} ✓)`;
@@ -1299,6 +1318,28 @@ function renderAdminDashboard() {
     `,
           )
           .join("");
+
+  const usersEl = document.getElementById("adminUsersList");
+  if (usersEl) {
+    usersEl.innerHTML =
+      users.length === 0
+        ? `<div class="empty-state"><p>Noch keine Nutzer vorhanden.</p></div>`
+        : users
+            .map(
+              (u) => `
+        <div class="list-row">
+          <div class="list-row-info">
+            <strong>${escapeHtml(u.full_name || u.email)} <span class="role-pill">${escapeHtml(u.role)}</span></strong>
+            <span>${escapeHtml(u.email)}${u.phone ? ` · ${escapeHtml(u.phone)}` : ""}</span>
+          </div>
+          <div class="list-row-actions">
+            <button type="button" class="btn btn-outline btn-sm" onclick="LC.adminCreateResetLink('${u.id}')">Passwort-Reset-Link</button>
+          </div>
+        </div>
+      `,
+            )
+            .join("");
+  }
 
   const bookingsEl = document.getElementById("adminBookingsList");
   bookingsEl.innerHTML =
@@ -1488,6 +1529,7 @@ window.LC = {
       b.classList.toggle("active", b.dataset.adminTab === target);
     });
     document.getElementById("adminTabStudios").classList.toggle("hidden", target !== "studios");
+    document.getElementById("adminTabUsers").classList.toggle("hidden", target !== "users");
     document.getElementById("adminTabBookings").classList.toggle("hidden", target !== "bookings");
     document.getElementById("adminTabAudit").classList.toggle("hidden", target !== "audit");
   },
@@ -1700,6 +1742,27 @@ window.LC = {
     }
     document.getElementById("bookNote").value = "";
     document.getElementById("bookingModal").classList.add("open");
+  },
+
+  openChangePasswordModal() {
+    if (!state.user) return;
+    document.getElementById("changePasswordForm").reset();
+    document.getElementById("changePasswordModal").classList.add("open");
+  },
+
+  async adminCreateResetLink(userId) {
+    try {
+      const res = await apiFetch(`admin/users/${userId}/reset-link`, { method: "POST", body: "{}" });
+      const url = res.data?.reset_url;
+      if (url && navigator.clipboard) {
+        await navigator.clipboard.writeText(url).catch(() => {});
+        showToast(`Reset-Link für ${res.data.email} in die Zwischenablage kopiert!`, "success");
+      } else if (url) {
+        prompt(`Passwort-Reset-Link für ${res.data.email} (60 Min. gültig):`, url);
+      }
+    } catch (error) {
+      showToast(error.message, "error");
+    }
   },
 
   openReviewModal(bookingId) {

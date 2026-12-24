@@ -1,3 +1,5 @@
+import { neon } from "@neondatabase/serverless";
+
 let pgPool = null;
 let neonClient = null;
 let cachedDriver = null;
@@ -24,12 +26,11 @@ export function resolveDriver() {
   return cachedDriver;
 }
 
-async function getNeon() {
+function getNeon() {
   if (!process.env.DATABASE_URL) {
     throw new Error("DATABASE_URL ist nicht konfiguriert.");
   }
   if (!neonClient) {
-    const { neon } = await import("@neondatabase/serverless");
     neonClient = neon(process.env.DATABASE_URL);
   }
   return neonClient;
@@ -40,7 +41,9 @@ async function getPool() {
     throw new Error("DATABASE_URL ist nicht konfiguriert.");
   }
   if (!pgPool) {
-    const pgMod = await import("pg");
+    // Dynamischer Import über Variable, damit Netlify esbuild pg-native nicht mitbündelt
+    const pgModuleName = "pg";
+    const pgMod = await import(pgModuleName);
     const Pool = pgMod.Pool || pgMod.default?.Pool;
     const url = process.env.DATABASE_URL;
     const needsSsl = /sslmode=require/i.test(url) || process.env.DB_SSL === "true";
@@ -66,7 +69,7 @@ async function getPool() {
 export async function query(text, params = []) {
   const driver = resolveDriver();
   if (driver === "neon") {
-    const sql = await getNeon();
+    const sql = getNeon();
     return sql.query(text, params);
   }
 
@@ -86,8 +89,7 @@ export async function execScript(sqlScript) {
     return;
   }
 
-  // Neon HTTP unterstützt einzelne Statements pro Request – sauber aufteilen.
-  const sql = await getNeon();
+  const sql = getNeon();
   const statements = splitSqlStatements(sqlScript);
   for (const stmt of statements) {
     await sql.query(stmt);

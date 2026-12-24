@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="style.css?v=3.1" />
 </head>
 <body>
 
@@ -221,6 +221,9 @@
           <span class="eyebrow">Dein Kundenkonto</span>
           <h2>Meine gebuchten Termine</h2>
           <p id="customerWelcome">Alle deine Reservierungen, Buchungscodes, Bewertungen und Kalender-Einträge im Überblick.</p>
+        </div>
+        <div class="head-controls">
+          <button type="button" class="btn btn-outline btn-sm" onclick="LC.openChangePasswordModal()">Passwort ändern</button>
         </div>
       </div>
       <div id="customerBookingsList" class="bookings-list"></div>
@@ -445,6 +448,7 @@
 
         <div class="admin-tabs">
           <button type="button" class="tab-btn active" data-admin-tab="studios">Studios</button>
+          <button type="button" class="tab-btn" data-admin-tab="users">Nutzer</button>
           <button type="button" class="tab-btn" data-admin-tab="bookings">Buchungen</button>
           <button type="button" class="tab-btn" data-admin-tab="audit">Audit-Log</button>
         </div>
@@ -471,6 +475,9 @@
 
       <div id="adminTabStudios" class="admin-tab-content">
         <div id="adminStudiosList" class="studio-list"></div>
+      </div>
+      <div id="adminTabUsers" class="admin-tab-content hidden">
+        <div id="adminUsersList" class="studio-list"></div>
       </div>
       <div id="adminTabBookings" class="admin-tab-content hidden">
         <div id="adminBookingsList" class="bookings-list"></div>
@@ -629,6 +636,7 @@
           <input type="password" id="loginPassword" required placeholder="Dein Passwort" autocomplete="current-password" />
         </div>
         <button type="submit" class="btn btn-primary full-width">Einloggen</button>
+        <p class="form-hint" style="margin-top:6px;">Neu auf der PostgreSQL-Datenbank? Bitte einmalig unter <strong>Account erstellen</strong> registrieren.</p>
         <button type="button" class="text-link" onclick="LC.switchAuthTab('reset')">Passwort vergessen?</button>
       </form>
 
@@ -776,9 +784,31 @@
     </div>
   </div>
 
+  <!-- Passwort-Ändern-Modal (eingeloggt) -->
+  <div class="modal-backdrop" id="changePasswordModal" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <button type="button" class="modal-close" onclick="LC.closeModals()">×</button>
+      <h3>Passwort ändern</h3>
+      <form id="changePasswordForm" class="modal-form">
+        <div class="field">
+          <label for="currentPasswordInput">Aktuelles Passwort</label>
+          <input type="password" id="currentPasswordInput" required autocomplete="current-password" />
+        </div>
+        <div class="field">
+          <label for="nextPasswordInput">Neues Passwort (mind. 8 Zeichen)</label>
+          <input type="password" id="nextPasswordInput" minlength="8" required autocomplete="new-password" />
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-outline" onclick="LC.closeModals()">Abbrechen</button>
+          <button type="submit" class="btn btn-primary">Passwort speichern</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- Toast-Meldungen -->
   <div id="toastContainer" class="toast-container"></div>
 
-  <script src="app.js"></script>
+  <script src="app.js?v=3.1"></script>
 </body>
 </html>
