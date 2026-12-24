@@ -97,9 +97,25 @@ async function apiFetch(path, options = {}) {
     credentials: "same-origin",
   });
 
-  const result = await response.json().catch(() => ({ error: "Ungültige Antwort vom Server." }));
+  const rawText = await response.text();
+  let result = null;
+  try {
+    result = rawText ? JSON.parse(rawText) : {};
+  } catch {
+    console.error(`[LAST CALL API] Nicht-JSON-Antwort (HTTP ${response.status}) für /api/${path}:`, rawText.slice(0, 300));
+    let hint = `Ungültige Antwort vom Server (HTTP ${response.status}).`;
+    if (response.status === 404) {
+      hint = "API-Endpunkt nicht gefunden (HTTP 404). Bitte prüfe, ob die Netlify Function aktiv ist.";
+    } else if (response.status === 500 || response.status === 502) {
+      hint = `Serverfehler in der API-Funktion (HTTP ${response.status}). Bitte Netlify Function Logs prüfen.`;
+    } else if (response.status === 504) {
+      hint = "Zeitüberschreitung bei der Datenbankverbindung (HTTP 504). Bitte DATABASE_URL prüfen und erneut versuchen.";
+    }
+    result = { error: hint };
+  }
+
   if (!response.ok) {
-    const err = new Error(result.error || "Die Aktion konnte nicht ausgeführt werden.");
+    const err = new Error(result.error || `Die Aktion konnte nicht ausgeführt werden (HTTP ${response.status}).`);
     err.status = response.status;
     throw err;
   }
@@ -443,7 +459,8 @@ async function loadSystemHealth() {
       const runtime = data.runtime === "netlify-functions" ? "Netlify" : "24/7 Server";
       pill.innerHTML = `<span class="status-dot dot-live"></span> Live verbunden · ${driver} (${runtime}, ${data.database?.latencyMs ?? 0} ms)`;
     } else {
-      pill.innerHTML = `<span class="status-dot dot-demo"></span> Vorschau-Modus · Datenbank noch nicht verbunden`;
+      const reason = data.database?.error ? ` (${escapeHtml(String(data.database.error).slice(0, 80))})` : "";
+      pill.innerHTML = `<span class="status-dot dot-demo"></span> Vorschau-Modus · Datenbank nicht verbunden${reason}`;
     }
   } catch {
     pill.innerHTML = `<span class="status-dot dot-demo"></span> Vorschau-Modus · API offline`;

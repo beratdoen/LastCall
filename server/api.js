@@ -1,4 +1,4 @@
-import { query, checkDbHealth, resolveDriver } from "./db.js";
+import { query, checkDbHealth, resolveDriver, getDatabaseUrl } from "./db.js";
 import {
   hashPassword,
   verifyPassword,
@@ -28,7 +28,7 @@ const PARTNER_CONTRACT_VERSION = "v1.0-AT";
 
 let schemaEnsured = false;
 async function ensureV4Schema() {
-  if (schemaEnsured || !process.env.DATABASE_URL) return;
+  if (schemaEnsured || !getDatabaseUrl()) return;
   try {
     await query(`
       alter table studios
@@ -405,7 +405,7 @@ export async function handleApiRequest({ method, rawPath, queryString = "", head
       });
     }
 
-    if (!process.env.DATABASE_URL) {
+    if (!getDatabaseUrl()) {
       return json(503, {
         error: "Datenbank ist noch nicht verbunden (DATABASE_URL fehlt in den Umgebungsvariablen).",
       });
@@ -1435,6 +1435,29 @@ export async function handleApiRequest({ method, rawPath, queryString = "", head
     return json(404, { error: "API-Endpunkt nicht gefunden." });
   } catch (error) {
     console.error("[LAST CALL API Error]", error);
+    const msg = String(error?.message || "");
+    if (error?.code === "42P01" || /relation ".*" does not exist/i.test(msg)) {
+      return json(503, {
+        error:
+          "Datenbank ist verbunden, aber die Tabellen fehlen noch. Bitte führe einmalig database/schema.sql im Neon SQL-Editor aus.",
+      });
+    }
+    if (error?.code === "INVALID_DB_URL" || /connection string.*not a valid url/i.test(msg)) {
+      return json(503, {
+        error:
+          "DATABASE_URL hat ein ungültiges Format. Bitte in Netlify nur postgresql://... eintragen (ohne 'psql' oder Anführungszeichen).",
+      });
+    }
+    if (error?.code === "28P01" || /password authentication failed/i.test(msg)) {
+      return json(503, {
+        error: "Datenbank-Login fehlgeschlagen (Passwort in DATABASE_URL stimmt nicht).",
+      });
+    }
+    if (/ENOTFOUND|ECONNREFUSED|ETIMEDOUT|fetch failed|Error connecting to database/i.test(msg)) {
+      return json(503, {
+        error: "Datenbank ist gerade nicht erreichbar. Bitte prüfe DATABASE_URL und ob Neon aktiv ist.",
+      });
+    }
     return json(500, { error: "Interner Serverfehler." });
   }
 }
