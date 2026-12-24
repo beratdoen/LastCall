@@ -1,6 +1,8 @@
-# LAST CALL v3.0
+# LAST CALL v4.0
 
-Professionelle Last-Minute-Buchungsplattform für Beauty-Studios (vorbereitet für Wellness, Gastronomie & weitere Branchen) – mit **eigenständiger PostgreSQL-Datenbank**, **eingebauter Authentifizierung** und **Dual-Betrieb**:
+Feminine, auffallende **Beauty-Buchungsplattform in Bordeaux** für reguläre Beauty-Termine und kurzfristig abgesagte Last-Minute-Angebote (Nägel, Wimpern, Hautpflege & weitere Beauty-Behandlungen – langfristig erweiterbar auf Gastronomie, Restaurants & Services).
+
+Läuft mit **eigenständiger PostgreSQL-Datenbank** und **eingebauter Authentifizierung** im **Dual-Betrieb**:
 
 1. **Jetzt kostenlos starten auf Netlify** (`*.netlify.app` – keine eigene Domain nötig) + kostenloser Neon PostgreSQL-Datenbank.
 2. **Später 1:1 umziehen auf deinen eigenen 24/7-Server** (VPS / Root-Server) mit einem einzigen Befehl via `docker compose up -d` oder `npm start` – ohne Code-Änderungen!
@@ -16,7 +18,9 @@ Professionelle Last-Minute-Buchungsplattform für Beauty-Studios (vorbereitet f�
 - **Datenbank (PostgreSQL):**
   - Automatische Treiberwahl in `server/db.js`: `@neondatabase/serverless` auf Netlify/Neon, `pg` Connection-Pool auf 24/7-Server/Docker
   - Versionierte Migrationen in `database/migrations/` + Komplettschema in `database/schema.sql`
-  - Tabellen: `users`, `studios`, `deals`, `bookings`, `favorites`, `reviews`, `audit_logs`, `schema_migrations`
+  - Tabellen: `users`, `studios`, `studio_services`, `deals`, `bookings`, `favorites`, `reviews`, `audit_logs`, `schema_migrations`
+- **Studio-Portal:** Eigenes Unternehmer-Formular inkl. Partnervertrag-Zustimmung, eigener Leistungskatalog (1-Klick-Freigabe als regulärer Termin oder Last-Call-Deal), Provisions-Übersicht & CSV-Export
+- **Admin-Zentrale:** Studios prüfen & verifizieren, Nutzer inkl. 1-Klick-Passwort-Reset, Buchungen, Audit-Log & interaktive **Gründungs-Checkliste (Österreich / WKO)**
 - **Authentifizierung:** 100 % eigenständig in PostgreSQL (`crypto.scrypt` Passwort-Hashing + HS256 JWT in HttpOnly-Cookie & Bearer-Header) – keine Abhängigkeit mehr von Supabase!
 - **Provisions-Logik (automatisch in SQL):**
   - **5,0 %** Standard (Stammkunde)

@@ -24,6 +24,38 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const ALLOWED_BRANCHES = ["Beauty", "Wellness", "Gastronomie", "Services"];
 const ALLOWED_CATEGORIES = ["Nägel", "Wimpern", "Hautpflege", "Beauty", "Wellness", "Gastronomie"];
+const PARTNER_CONTRACT_VERSION = "v1.0-AT";
+
+let schemaEnsured = false;
+async function ensureV4Schema() {
+  if (schemaEnsured || !process.env.DATABASE_URL) return;
+  try {
+    await query(`
+      alter table studios
+        add column if not exists contract_accepted_at timestamptz,
+        add column if not exists contract_version text not null default ''
+    `);
+    await query(`
+      create table if not exists studio_services (
+        id uuid primary key default gen_random_uuid(),
+        studio_id uuid not null references studios(id) on delete cascade,
+        owner_id uuid not null references users(id) on delete cascade,
+        category text not null default 'Nägel',
+        title text not null,
+        description text not null default '',
+        duration_min integer not null default 60 check (duration_min >= 10 and duration_min <= 480),
+        regular_price numeric(10,2) not null check (regular_price >= 1),
+        suggested_last_minute_price numeric(10,2) not null check (suggested_last_minute_price >= 1),
+        is_active boolean not null default true,
+        created_at timestamptz not null default now(),
+        updated_at timestamptz not null default now()
+      )
+    `);
+    schemaEnsured = true;
+  } catch (err) {
+    console.warn("[Schema Auto-Ensure]", err.message);
+  }
+}
 
 // Einfaches In-Memory Rate-Limiting für sensible Auth-Endpunkte
 const rateLimitStore = new Map();
@@ -379,6 +411,8 @@ export async function handleApiRequest({ method, rawPath, queryString = "", head
       });
     }
 
+    await ensureV4Schema();
+
     let body = {};
     if (rawBody) {
       try {
@@ -440,7 +474,7 @@ export async function handleApiRequest({ method, rawPath, queryString = "", head
       );
       if (!studioRows[0]) return json(404, { error: "Studio nicht gefunden." });
 
-      const [deals, reviews] = await Promise.all([
+      const [deals, reviews, services] = await Promise.all([
         query(
           `select * from deals where studio_id = $1 and status = 'frei' and appointment_time > now() order by appointment_time asc`,
           [studioId],
@@ -455,8 +489,13 @@ export async function handleApiRequest({ method, rawPath, queryString = "", head
            limit 25`,
           [studioId],
         ),
+        query(
+          `select id, category, title, description, duration_min, regular_price, suggested_last_minute_price
+           from studio_services where studio_id = $1 and is_active = true order by category asc, title asc`,
+          [studioId],
+        ),
       ]);
-      return json(200, { data: { studio: studioRows[0], deals, reviews } });
+      return json(200, { data: { studio: studioRows[0], deals, reviews, services } });
     }
 
     if (path === "gemini/search" && method === "POST") {
@@ -988,7 +1027,17 @@ export async function handleApiRequest({ method, rawPath, queryString = "", head
 
     // 8. Studio-Portal (nur Studio oder Admin)
     if (
-      ["studios/me", "studios", "studio/deals", "studio/bookings", "studio/analytics", "deals", "deals/seed"].includes(path) ||
+      [
+        "studios/me",
+        "studios",
+        "studio/services",
+        "studio/deals",
+        "studio/bookings",
+        "studio/analytics",
+        "deals",
+        "deals/seed",
+      ].includes(path) ||
+      (path.startsWith("studio/services/") && method === "DELETE") ||
       (path.startsWith("deals/") && method === "DELETE")
     ) {
       if (user.role !== "studio" && user.role !== "admin") {
@@ -1004,13 +1053,22 @@ export async function handleApiRequest({ method, rawPath, queryString = "", head
         const err = validateStudio(body);
         if (err) return json(400, { error: err });
 
+        const existingStudio = await query("select id, contract_accepted_at from studios where owner_id = $1 limit 1", [user.id]);
+        const acceptContract = Boolean(body.contract_accepted);
+        if (!existingStudio[0]?.contract_accepted_at && !acceptContract) {
+          return json(400, {
+            error: "Bitte akzeptiere den LAST CALL Studio-Partnervertrag (5 % / 10 % / 10,1 %), um dein Studio freizuschalten.",
+          });
+        }
+
         const slug = slugifyStudio(body.studio_name);
         const rows = await query(
           `insert into studios (
              owner_id, slug, studio_name, branch, category, city, postal_code, address,
-             phone, instagram, website, opening_hours, description, cancellation_hours
+             phone, instagram, website, opening_hours, description, cancellation_hours,
+             contract_accepted_at, contract_version
            )
-           values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+           values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, now(), $15)
            on conflict (owner_id) do update set
              studio_name = excluded.studio_name,
              branch = excluded.branch,
@@ -1024,6 +1082,8 @@ export async function handleApiRequest({ method, rawPath, queryString = "", head
              opening_hours = excluded.opening_hours,
              description = excluded.description,
              cancellation_hours = excluded.cancellation_hours,
+             contract_accepted_at = coalesce(studios.contract_accepted_at, case when $16 then now() else null end),
+             contract_version = case when studios.contract_version <> '' then studios.contract_version else $15 end,
              updated_at = now()
            returning *`,
           [
@@ -1041,9 +1101,68 @@ export async function handleApiRequest({ method, rawPath, queryString = "", head
             String(body.opening_hours || "").trim().slice(0, 200),
             String(body.description || "").trim().slice(0, 1200),
             Number(body.cancellation_hours ?? 2),
+            PARTNER_CONTRACT_VERSION,
+            acceptContract,
           ],
         );
-        await logAudit(user.id, "studio.save", "studio", rows[0].id);
+        await logAudit(user.id, "studio.save", "studio", rows[0].id, {
+          contract_version: rows[0].contract_version,
+        });
+        return json(200, { data: rows[0] });
+      }
+
+      if (path === "studio/services" && method === "GET") {
+        const rows = await query(
+          `select sv.* from studio_services sv
+           join studios s on s.id = sv.studio_id
+           where s.owner_id = $1 and sv.is_active = true
+           order by sv.category asc, sv.title asc`,
+          [user.id],
+        );
+        return json(200, { data: rows });
+      }
+
+      if (path === "studio/services" && method === "POST") {
+        const studioRows = await query("select id from studios where owner_id = $1 limit 1", [user.id]);
+        const studio = studioRows[0];
+        if (!studio) return json(403, { error: "Bitte speichere zuerst dein Studio-Profil." });
+
+        const category = ALLOWED_CATEGORIES.includes(body.category) ? body.category : "Nägel";
+        const title = String(body.title || "").trim();
+        const description = String(body.description || "").trim().slice(0, 600);
+        const duration = Number(body.duration_min || 60);
+        const regularPrice = Number(body.regular_price);
+        const lmPrice = Number(body.suggested_last_minute_price || Math.round(regularPrice * 0.75));
+
+        if (!title || title.length > 150) return json(400, { error: "Bitte gib einen Behandlungsnamen an." });
+        if (!Number.isInteger(duration) || duration < 10 || duration > 480) {
+          return json(400, { error: "Die Dauer muss zwischen 10 und 480 Minuten liegen." });
+        }
+        if (!Number.isFinite(regularPrice) || regularPrice < 1 || regularPrice > 10000) {
+          return json(400, { error: "Bitte gib einen gültigen Normalpreis ein." });
+        }
+        if (!Number.isFinite(lmPrice) || lmPrice < 1 || lmPrice > regularPrice) {
+          return json(400, { error: "Der Last-Call-Vorschlagspreis darf nicht über dem Normalpreis liegen." });
+        }
+
+        const rows = await query(
+          `insert into studio_services (studio_id, owner_id, category, title, description, duration_min, regular_price, suggested_last_minute_price)
+           values ($1, $2, $3, $4, $5, $6, $7, $8)
+           returning *`,
+          [studio.id, user.id, category, title, description, duration, regularPrice, lmPrice],
+        );
+        return json(201, { data: rows[0] });
+      }
+
+      if (path.startsWith("studio/services/") && method === "DELETE") {
+        const serviceId = path.slice("studio/services/".length);
+        if (!UUID_RE.test(serviceId)) return json(400, { error: "Ungültige Leistungs-ID." });
+        const rows = await query(
+          `update studio_services set is_active = false, updated_at = now()
+           where id = $1 and owner_id = $2 returning id`,
+          [serviceId, user.id],
+        );
+        if (!rows[0]) return json(404, { error: "Leistung nicht gefunden." });
         return json(200, { data: rows[0] });
       }
 

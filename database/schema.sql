@@ -1,6 +1,6 @@
--- LAST CALL v3.0 – Vollständiges PostgreSQL-Schema
--- Kann direkt in der Neon-Konsole, pgAdmin, psql oder über `npm run migrate` ausgeführt werden.
--- Identisch mit database/migrations/001_initial_schema.sql.
+-- LAST CALL v4.0 – Vollständiges PostgreSQL-Schema
+-- Kompatibel mit Neon PostgreSQL (Netlify) und eigenem 24/7-PostgreSQL-Server (Docker/VPS)
+-- Kann jederzeit gefahrlos erneut ausgeführt werden (idempotent).
 
 create extension if not exists pgcrypto;
 
@@ -47,6 +47,27 @@ create table if not exists studios (
   status text not null default 'active' check (status in ('pending', 'active', 'suspended')),
   rating_avg numeric(3,2) not null default 0,
   rating_count integer not null default 0,
+  contract_accepted_at timestamptz,
+  contract_version text not null default '',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+alter table studios
+  add column if not exists contract_accepted_at timestamptz,
+  add column if not exists contract_version text not null default '';
+
+create table if not exists studio_services (
+  id uuid primary key default gen_random_uuid(),
+  studio_id uuid not null references studios(id) on delete cascade,
+  owner_id uuid not null references users(id) on delete cascade,
+  category text not null default 'Nägel',
+  title text not null,
+  description text not null default '',
+  duration_min integer not null default 60 check (duration_min >= 10 and duration_min <= 480),
+  regular_price numeric(10,2) not null check (regular_price >= 1),
+  suggested_last_minute_price numeric(10,2) not null check (suggested_last_minute_price >= 1),
+  is_active boolean not null default true,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
@@ -121,6 +142,7 @@ create table if not exists audit_logs (
 
 create index if not exists users_email_idx on users (lower(email));
 create index if not exists studios_city_status_idx on studios (status, lower(city));
+create index if not exists studio_services_studio_idx on studio_services (studio_id, is_active);
 create index if not exists deals_public_idx on deals (status, appointment_time);
 create index if not exists deals_studio_idx on deals (studio_id, appointment_time);
 create index if not exists deals_category_idx on deals (category, status);
@@ -131,5 +153,5 @@ create index if not exists reviews_studio_idx on reviews (studio_id, created_at 
 create index if not exists audit_logs_created_idx on audit_logs (created_at desc);
 
 insert into schema_migrations (version)
-values ('001_initial_schema')
+values ('001_initial_schema'), ('002_services_and_partner_contract')
 on conflict (version) do nothing;
