@@ -1,157 +1,115 @@
--- LAST CALL v4.0 – Vollständiges PostgreSQL-Schema
--- Kompatibel mit Neon PostgreSQL (Netlify) und eigenem 24/7-PostgreSQL-Server (Docker/VPS)
--- Kann jederzeit gefahrlos erneut ausgeführt werden (idempotent).
+-- ============================================================================
+-- LAST CALL - PostgreSQL Datenbank-Schema (optimiert für Neon PostgreSQL)
+-- Idempotent ausführbar bei jedem Cold Start
+-- ============================================================================
 
-create extension if not exists pgcrypto;
-
-create table if not exists schema_migrations (
-  version text primary key,
-  applied_at timestamptz not null default now()
+CREATE TABLE IF NOT EXISTS users (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  full_name TEXT NOT NULL,
+  email TEXT NOT NULL UNIQUE,
+  phone TEXT NOT NULL DEFAULT '',
+  password_hash TEXT NOT NULL,
+  role TEXT NOT NULL DEFAULT 'customer' CHECK (role IN ('customer', 'studio', 'admin')),
+  is_verified BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  last_login_at TIMESTAMPTZ
 );
 
-create table if not exists users (
-  id uuid primary key default gen_random_uuid(),
-  email text not null unique,
-  password_hash text not null,
-  full_name text not null default '',
-  phone text not null default '',
-  role text not null default 'customer' check (role in ('customer', 'studio', 'admin')),
-  email_verified boolean not null default false,
-  verify_token_hash text,
-  verify_token_expires timestamptz,
-  reset_token_hash text,
-  reset_token_expires timestamptz,
-  is_active boolean not null default true,
-  last_login_at timestamptz,
-  created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now()
+CREATE TABLE IF NOT EXISTS verification_codes (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  email TEXT NOT NULL,
+  code_hash TEXT NOT NULL,
+  type TEXT NOT NULL CHECK (type IN ('email_verify', 'password_reset')),
+  expires_at TIMESTAMPTZ NOT NULL,
+  used_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-create table if not exists studios (
-  id uuid primary key default gen_random_uuid(),
-  owner_id uuid not null unique references users(id) on delete cascade,
-  slug text unique,
-  studio_name text not null,
-  branch text not null default 'Beauty' check (branch in ('Beauty', 'Wellness', 'Gastronomie', 'Services')),
-  category text not null default 'Nägel',
-  city text not null default '',
-  postal_code text not null default '',
-  address text not null default '',
-  phone text not null default '',
-  instagram text not null default '',
-  website text not null default '',
-  opening_hours text not null default '',
-  description text not null default '',
-  cancellation_hours integer not null default 2 check (cancellation_hours >= 0 and cancellation_hours <= 72),
-  is_verified boolean not null default false,
-  status text not null default 'active' check (status in ('pending', 'active', 'suspended')),
-  rating_avg numeric(3,2) not null default 0,
-  rating_count integer not null default 0,
-  contract_accepted_at timestamptz,
-  contract_version text not null default '',
-  created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now()
+CREATE TABLE IF NOT EXISTS studios (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  owner_id UUID NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
+  studio_name TEXT NOT NULL,
+  category TEXT NOT NULL DEFAULT 'Beauty',
+  city TEXT NOT NULL DEFAULT '',
+  address TEXT NOT NULL DEFAULT '',
+  phone TEXT NOT NULL DEFAULT '',
+  instagram TEXT NOT NULL DEFAULT '',
+  description TEXT NOT NULL DEFAULT '',
+  logo_data_url TEXT NOT NULL DEFAULT '',
+  is_verified BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-alter table studios
-  add column if not exists contract_accepted_at timestamptz,
-  add column if not exists contract_version text not null default '';
-
-create table if not exists studio_services (
-  id uuid primary key default gen_random_uuid(),
-  studio_id uuid not null references studios(id) on delete cascade,
-  owner_id uuid not null references users(id) on delete cascade,
-  category text not null default 'Nägel',
-  title text not null,
-  description text not null default '',
-  duration_min integer not null default 60 check (duration_min >= 10 and duration_min <= 480),
-  regular_price numeric(10,2) not null check (regular_price >= 1),
-  suggested_last_minute_price numeric(10,2) not null check (suggested_last_minute_price >= 1),
-  is_active boolean not null default true,
-  created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now()
+CREATE TABLE IF NOT EXISTS deals (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  studio_id UUID NOT NULL REFERENCES studios(id) ON DELETE CASCADE,
+  owner_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  category TEXT NOT NULL CHECK (category IN ('Nägel', 'Wimpern', 'Hautpflege', 'Beauty')),
+  title TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  appointment_time TIMESTAMPTZ NOT NULL,
+  duration_min INTEGER NOT NULL DEFAULT 60 CHECK (duration_min > 0 AND duration_min <= 480),
+  old_price NUMERIC(10, 2) NOT NULL CHECK (old_price >= 0),
+  new_price NUMERIC(10, 2) NOT NULL CHECK (new_price >= 0),
+  is_last_minute BOOLEAN NOT NULL DEFAULT TRUE,
+  status TEXT NOT NULL DEFAULT 'frei' CHECK (status IN ('frei', 'gebucht', 'erledigt', 'storniert')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-create table if not exists deals (
-  id uuid primary key default gen_random_uuid(),
-  studio_id uuid not null references studios(id) on delete cascade,
-  owner_id uuid not null references users(id) on delete cascade,
-  branch text not null default 'Beauty',
-  category text not null,
-  title text not null,
-  description text not null default '',
-  appointment_time timestamptz not null,
-  duration_min integer not null check (duration_min >= 10 and duration_min <= 480),
-  old_price numeric(10,2) not null check (old_price >= 0),
-  new_price numeric(10,2) not null check (new_price >= 0),
-  is_last_minute boolean not null default false,
-  status text not null default 'frei' check (status in ('frei', 'gebucht', 'erledigt', 'storniert', 'abgelaufen')),
-  created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now()
+CREATE TABLE IF NOT EXISTS bookings (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  booking_code TEXT NOT NULL UNIQUE,
+  deal_id UUID NOT NULL REFERENCES deals(id) ON DELETE CASCADE,
+  studio_id UUID NOT NULL REFERENCES studios(id) ON DELETE CASCADE,
+  customer_id UUID REFERENCES users(id) ON DELETE SET NULL,
+  customer_name TEXT NOT NULL,
+  customer_email TEXT NOT NULL,
+  customer_phone TEXT NOT NULL DEFAULT '',
+  booking_type TEXT NOT NULL CHECK (booking_type IN ('standard', 'neukunde', 'last_minute')),
+  commission_rate NUMERIC(5, 2) NOT NULL,
+  price_eur NUMERIC(10, 2) NOT NULL,
+  commission_eur NUMERIC(10, 2) NOT NULL,
+  status TEXT NOT NULL DEFAULT 'gebucht' CHECK (status IN ('gebucht', 'erledigt', 'storniert', 'nicht_erschienen')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-create table if not exists bookings (
-  id uuid primary key default gen_random_uuid(),
-  booking_code text not null unique,
-  deal_id uuid not null references deals(id) on delete restrict,
-  studio_id uuid not null references studios(id) on delete restrict,
-  customer_id uuid not null references users(id) on delete restrict,
-  customer_name text not null,
-  customer_email text not null,
-  customer_phone text not null default '',
-  customer_note text not null default '',
-  price_eur numeric(10,2) not null check (price_eur >= 0),
-  commission_rate numeric(5,2) not null check (commission_rate >= 0),
-  commission_eur numeric(10,2) not null check (commission_eur >= 0),
-  booking_type text not null check (booking_type in ('Standard', 'Neukunde', 'Last-Minute')),
-  status text not null default 'gebucht'
-    check (status in ('gebucht', 'erledigt', 'nicht_erschienen', 'storniert')),
-  canceled_at timestamptz,
-  cancel_reason text not null default '',
-  completed_at timestamptz,
-  created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now()
+CREATE TABLE IF NOT EXISTS favorites (
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  deal_id UUID NOT NULL REFERENCES deals(id) ON DELETE CASCADE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (user_id, deal_id)
 );
 
-create table if not exists favorites (
-  user_id uuid not null references users(id) on delete cascade,
-  deal_id uuid not null references deals(id) on delete cascade,
-  created_at timestamptz not null default now(),
-  primary key (user_id, deal_id)
+CREATE TABLE IF NOT EXISTS email_logs (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  recipient_email TEXT NOT NULL,
+  subject TEXT NOT NULL,
+  template_type TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('sent', 'failed', 'dev_console')),
+  provider_message_id TEXT,
+  error_message TEXT,
+  preview_text TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-create table if not exists reviews (
-  id uuid primary key default gen_random_uuid(),
-  booking_id uuid not null unique references bookings(id) on delete cascade,
-  studio_id uuid not null references studios(id) on delete cascade,
-  customer_id uuid not null references users(id) on delete cascade,
-  rating integer not null check (rating >= 1 and rating <= 5),
-  comment text not null default '',
-  created_at timestamptz not null default now()
+CREATE TABLE IF NOT EXISTS auth_logs (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID REFERENCES users(id) ON DELETE SET NULL,
+  email TEXT NOT NULL,
+  event_type TEXT NOT NULL CHECK (event_type IN ('register', 'verify_ok', 'verify_fail', 'login_ok', 'login_fail', 'logout', 'password_reset')),
+  ip_address TEXT,
+  user_agent TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-create table if not exists audit_logs (
-  id bigserial primary key,
-  actor_id uuid references users(id) on delete set null,
-  action text not null,
-  entity_type text not null default '',
-  entity_id text not null default '',
-  metadata jsonb not null default '{}'::jsonb,
-  created_at timestamptz not null default now()
-);
-
-create index if not exists users_email_idx on users (lower(email));
-create index if not exists studios_city_status_idx on studios (status, lower(city));
-create index if not exists studio_services_studio_idx on studio_services (studio_id, is_active);
-create index if not exists deals_public_idx on deals (status, appointment_time);
-create index if not exists deals_studio_idx on deals (studio_id, appointment_time);
-create index if not exists deals_category_idx on deals (category, status);
-create index if not exists bookings_customer_idx on bookings (customer_id, created_at desc);
-create index if not exists bookings_studio_idx on bookings (studio_id, created_at desc);
-create index if not exists bookings_studio_customer_idx on bookings (studio_id, customer_id, status);
-create index if not exists reviews_studio_idx on reviews (studio_id, created_at desc);
-create index if not exists audit_logs_created_idx on audit_logs (created_at desc);
-
-insert into schema_migrations (version)
-values ('001_initial_schema'), ('002_services_and_partner_contract')
-on conflict (version) do nothing;
+-- Indizes für schnelle Abfragen
+CREATE INDEX IF NOT EXISTS idx_users_email ON users (LOWER(email));
+CREATE INDEX IF NOT EXISTS idx_verification_codes_lookup ON verification_codes (LOWER(email), type, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_deals_status_time ON deals (status, appointment_time ASC);
+CREATE INDEX IF NOT EXISTS idx_deals_studio_id ON deals (studio_id, appointment_time DESC);
+CREATE INDEX IF NOT EXISTS idx_bookings_customer_id ON bookings (customer_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_bookings_studio_id ON bookings (studio_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_bookings_deal_id ON bookings (deal_id);
+CREATE INDEX IF NOT EXISTS idx_email_logs_created_at ON email_logs (created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_auth_logs_created_at ON auth_logs (created_at DESC);

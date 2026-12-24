@@ -1,5 +1,10 @@
 .env
+.env.local
+.env.*.local
 node_modules/
 data/
+.vercel/
 uploads/
 *.log
+npm-debug.log*
+.DS_Store

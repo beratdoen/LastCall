@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="de" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LAST CALL — Admin-Zentrale &amp; Logging</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div class="ambient-spotlight" id="ambientSpotlight" aria-hidden="true"></div>
+  <div class="noise-overlay" aria-hidden="true"></div>
+
+  <div class="app-shell">
+    <header class="navbar">
+      <div class="container nav-inner">
+        <a href="/" class="brand">
+          <span class="brand-mark">LC</span>
+          <span>LAST CALL <span style="color:var(--accent-rose);font-weight:700;">ADMIN</span></span>
+        </a>
+
+        <div class="nav-actions">
+          <span id="healthBadge" class="badge badge-neutral mono">DB: prüfe…</span>
+          <button type="button" class="icon-btn" id="themeToggle" title="Dark / Light Mode umschalten" aria-label="Design umschalten">
+            <span id="themeIcon">☀️</span>
+          </button>
+          <a href="/" class="btn btn-secondary btn-sm">← Zur Plattform</a>
+          <button type="button" class="btn btn-ghost btn-sm hidden" id="adminLogoutBtn">Abmelden</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="container" style="padding-top:36px;padding-bottom:72px;">
+      <!-- Admin Login Gate -->
+      <section id="adminGate" class="hidden" style="max-width:460px;margin:64px auto;">
+        <div class="glass-panel">
+          <div class="section-eyebrow">Geschützter Bereich</div>
+          <h1 style="margin:0 0 8px;font-size:1.6rem;">Admin-Anmeldung</h1>
+          <p id="adminGateMessage" style="margin:0 0 20px;color:var(--text-secondary);font-size:0.9rem;">
+            Dieser Bereich ist ausschließlich für Accounts mit der Rolle <span class="mono">admin</span> zugänglich.
+          </p>
+
+          <form id="adminLoginForm" class="form-grid">
+            <div class="form-field full">
+              <label for="adminEmail">Admin E-Mail</label>
+              <input type="email" id="adminEmail" class="input" required autocomplete="email">
+            </div>
+            <div class="form-field full">
+              <label for="adminPassword">Passwort</label>
+              <input type="password" id="adminPassword" class="input" required autocomplete="current-password">
+            </div>
+            <div class="form-field full">
+              <button type="submit" class="btn btn-primary">Als Admin anmelden</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- Admin Dashboard Content -->
+      <section id="adminDashboard" class="hidden">
+        <div class="section-header" style="margin-bottom:24px;">
+          <div>
+            <div class="section-eyebrow">System &amp; Monitoring</div>
+            <h1 class="section-title" style="font-size:2rem;">Admin-Zentrale</h1>
+            <p class="section-desc" id="adminWelcomeSub" style="margin-top:6px;">Lückenlose Übersicht über Nutzer, Studios, E-Mail-Logs, Auth-Logs &amp; Provisionen.</p>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" id="refreshAllBtn">↻ Aktualisieren</button>
+        </div>
+
+        <div style="margin-bottom:24px;">
+          <div class="morph-tabs" id="adminTabs" role="tablist">
+            <div class="morph-pill" aria-hidden="true"></div>
+            <button type="button" class="morph-tab is-active" data-admin-tab="overview">1. Übersicht</button>
+            <button type="button" class="morph-tab" data-admin-tab="emails">2. E-Mail-Logs</button>
+            <button type="button" class="morph-tab" data-admin-tab="auth">3. Auth- &amp; Login-Logs</button>
+            <button type="button" class="morph-tab" data-admin-tab="users">4. Nutzer &amp; Studios</button>
+            <button type="button" class="morph-tab" data-admin-tab="bookings">5. Buchungen &amp; CSV</button>
+          </div>
+        </div>
+
+        <!-- Tab 1: Übersicht -->
+        <div id="tab-overview" class="admin-pane">
+          <div class="kpi-grid" id="overviewKpis"></div>
+          <div class="glass-panel">
+            <h3 style="margin:0 0 12px;">Systemstatus &amp; Gesundheit</h3>
+            <div id="overviewSystemDetails" style="display:grid;gap:8px;font-size:0.9rem;color:var(--text-secondary);"></div>
+          </div>
+        </div>
+
+        <!-- Tab 2: E-Mail-Logs -->
+        <div id="tab-emails" class="admin-pane hidden">
+          <div class="glass-panel" style="margin-bottom:20px;">
+            <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap;">
+              <div style="display:flex;gap:10px;flex:1;min-width:260px;flex-wrap:wrap;">
+                <input type="search" id="emailSearchInput" class="input" style="flex:1;min-width:200px;" placeholder="Suche nach Empfänger, Betreff, Template oder Text…">
+                <select id="emailStatusFilter" class="select" style="width:auto;min-width:160px;">
+                  <option value="">Alle Status</option>
+                  <option value="sent">sent</option>
+                  <option value="failed">failed</option>
+                  <option value="dev_console">dev_console</option>
+                </select>
+                <button type="button" class="btn btn-secondary btn-sm" id="emailFilterBtn">Filtern</button>
+              </div>
+
+              <form id="testEmailForm" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                <input type="email" id="testEmailRecipient" class="input" style="width:230px;" placeholder="Empfänger für Test-E-Mail">
+                <button type="submit" class="btn btn-primary btn-sm">✉ Test-E-Mail senden</button>
+              </form>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Zeitpunkt</th>
+                  <th>Empfänger</th>
+                  <th>Template &amp; Betreff</th>
+                  <th>Status</th>
+                  <th>Vorschau / Fehler</th>
+                </tr>
+              </thead>
+              <tbody id="emailLogsTbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Tab 3: Auth- & Login-Logs -->
+        <div id="tab-auth" class="admin-pane hidden">
+          <div class="glass-panel" style="margin-bottom:20px;">
+            <div style="display:flex;gap:10px;flex-wrap:wrap;">
+              <input type="search" id="authSearchInput" class="input" style="flex:1;min-width:220px;" placeholder="Suche nach E-Mail, IP-Adresse oder User-Agent…">
+              <select id="authEventFilter" class="select" style="width:auto;min-width:180px;">
+                <option value="">Alle Events</option>
+                <option value="register">register</option>
+                <option value="verify_ok">verify_ok</option>
+                <option value="verify_fail">verify_fail</option>
+                <option value="login_ok">login_ok</option>
+                <option value="login_fail">login_fail</option>
+                <option value="logout">logout</option>
+                <option value="password_reset">password_reset</option>
+              </select>
+              <button type="button" class="btn btn-secondary btn-sm" id="authFilterBtn">Filtern</button>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Zeitpunkt</th>
+                  <th>E-Mail</th>
+                  <th>Event</th>
+                  <th>IP-Adresse</th>
+                  <th>User-Agent</th>
+                </tr>
+              </thead>
+              <tbody id="authLogsTbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Tab 4: Nutzer & Studios -->
+        <div id="tab-users" class="admin-pane hidden">
+          <h3 style="margin:0 0 12px;">Registrierte Studios</h3>
+          <div class="table-wrap" style="margin-bottom:28px;">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Studio</th>
+                  <th>Inhaber:in</th>
+                  <th>Kategorie / Stadt</th>
+                  <th>Termine / Buchungen</th>
+                  <th>Status</th>
+                  <th>Aktion</th>
+                </tr>
+              </thead>
+              <tbody id="adminStudiosTbody"></tbody>
+            </table>
+          </div>
+
+          <h3 style="margin:0 0 12px;">Alle Nutzer:innen</h3>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Name &amp; E-Mail</th>
+                  <th>Rolle</th>
+                  <th>Verifiziert</th>
+                  <th>Letzter Login</th>
+                  <th>Aktionen</th>
+                </tr>
+              </thead>
+              <tbody id="adminUsersTbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Tab 5: Alle Buchungen & CSV -->
+        <div id="tab-bookings" class="admin-pane hidden">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px;">
+            <h3 style="margin:0;">Alle Plattform-Buchungen</h3>
+            <a href="/api/admin/bookings/export.csv" class="btn btn-primary btn-sm">⬇ Gesamt-Provision als CSV exportieren</a>
+          </div>
+
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Code</th>
+                  <th>Termin &amp; Behandlung</th>
+                  <th>Studio</th>
+                  <th>Kunde</th>
+                  <th>Typ</th>
+                  <th>Preis</th>
+                  <th>Provision</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="adminBookingsTbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div class="toast-stack" id="toastStack" aria-live="polite"></div>
+  <script src="/admin.js"></script>
+</body>
+</html>

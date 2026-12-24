@@ -1,4 +1,4 @@
 # Regeln für LastCall
-- Arbeite ausschließlich in ~/LastCall. Ändere niemals ~/kalorien, kalorien.db oder bestehende systemd-Dienste.
+- Arbeite ausschließlich in ~/lastcall. Ändere niemals ~/kalorien, kalorien.db oder bestehende systemd-Dienste.
 - Führe vor neuen Aufgaben zuerst `git pull` aus.
-- Nach jeder bestätigten Änderung: führe `git add -A`, einen kurzen `git commit` und `git push` aus, damit GitHub 1:1 aktuell bleibt.
+- Git-Regel: Nach jeder abgeschlossenen und getesteten Änderung führe automatisch `git add -A && git commit -m "<kurze Beschreibung>" && git push origin main` aus. Committe niemals `.env`, `node_modules/`, `data/` oder `.vercel/`.

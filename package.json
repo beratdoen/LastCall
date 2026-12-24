@@ -1,20 +1,20 @@
 {
-  "name": "last-call",
-  "version": "4.0.0",
-  "private": true,
-  "type": "module",
-  "engines": {
-    "node": ">=20.0.0"
-  },
+  "name": "lastcall",
+  "version": "2.0.0",
+  "description": "LAST CALL - Online-Buchungsplattform für Beauty-Termine & Last-Minute-Deals (Vercel + Neon PostgreSQL)",
+  "main": "api/index.js",
   "scripts": {
-    "dev": "npx netlify-cli dev",
-    "start": "node server/index.js",
-    "build": "node scripts/build.mjs",
-    "migrate": "node scripts/migrate.mjs",
-    "create-admin": "node scripts/create-admin.mjs"
+    "start": "node server.local.js",
+    "dev": "node server.local.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
   },
   "dependencies": {
-    "@neondatabase/serverless": "^1.0.1",
+    "cookie-parser": "^1.4.7",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "nodemailer": "^6.9.16",
     "pg": "^8.13.1"
   }
 }
