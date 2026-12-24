@@ -1,6 +1,5 @@
-node_modules/
 .env
-.env.*
-!.env.example
-.netlify/
-dist/
+node_modules/
+data/
+uploads/
+*.log
